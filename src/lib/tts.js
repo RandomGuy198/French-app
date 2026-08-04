@@ -1,3 +1,5 @@
+import audioMap from '../data/audio-map.json';
+
 let currentAudio = null;
 let currentSource = null; // 'speech' or 'google'
 const audioCache = new Map();
@@ -32,7 +34,7 @@ function playGoogleTTS(text, lang, rate) {
     if (!audio) {
       audio = new Audio();
       audio.referrerPolicy = 'no-referrer';
-      audio.src = getGoogleTTSUrl(text, lang);
+      audio.src = audioMap[text] || getGoogleTTSUrl(text, lang);
       audio.preload = 'auto';
       audioCache.set(key, audio);
 

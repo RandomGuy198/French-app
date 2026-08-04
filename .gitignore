@@ -6,4 +6,5 @@ src/data/vocabulary.js
 src/data/cards.js
 *.json
 !package.json
+!src/data/audio-map.json
 .smoke-profile/

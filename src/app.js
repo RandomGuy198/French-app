@@ -2,6 +2,7 @@
 // === DATA (inlined at build time via Vite) ===
 import vocabularyData from './data/vocabulary.json';
 import courseChaptersData from './data/course-chapters.json';
+import audioMap from './data/audio-map.json';
 import { findBestFrenchVoice } from './lib/voice.js';
 
 // === XSS SANITIZATION ===
@@ -709,8 +710,8 @@ function _googleTTSSpeak(text, onEnd) {
   }
 
   _ttsPlaying = true;
-  var url = 'https://translate.google.com/translate_tts?ie=UTF-8&q=' +
-    encodeURIComponent(text) + '&tl=fr&client=gtx';
+  var url = audioMap[text] || ('https://translate.google.com/translate_tts?ie=UTF-8&q=' +
+    encodeURIComponent(text) + '&tl=fr&client=gtx');
 
   if (window.currentAudio) {
     try { window.currentAudio.pause(); } catch(e) {}
@@ -2343,7 +2344,7 @@ function courseSpeak(text, onEnd) {
   }, 50);
 }
 function _courseWebSpeak(text, onEnd) {
-  var url = 'https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=fr&client=gtx';
+  var url = audioMap[text] || ('https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=fr&client=gtx');
   if (window.currentAudio) { try { window.currentAudio.pause(); } catch(e) {} }
   var audio = new Audio();
   audio.referrerPolicy = 'no-referrer';
