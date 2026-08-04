@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>French Mastery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<div class="header" style="position:relative">
+  <h1 style="cursor:pointer">🇫🇷 French</h1>
+  <div class="hamburger-btn" id="hamburgerBtn" aria-label="Menu">
+    <span class="bar"></span>
+    <span class="bar"></span>
+    <span class="bar"></span>
+  </div>
+  <div class="hamburger-dropdown" id="hamburgerDropdown">
+    <button class="hamburger-item" data-action="open-dashboard">🏠 Home</button>
+    <button class="hamburger-item hamburger-item-course" data-action="open-course">📖 Course</button>
+    <button class="hamburger-item" data-action="open-flashcards">📇 Study</button>
+    <button class="hamburger-item" data-action="open-word-board">📋 Board</button>
+    <button class="hamburger-item" data-action="open-quiz">🎯 Quiz</button>
+    <button class="hamburger-item" data-action="open-analytics">📊 Stats</button>
+    <button class="hamburger-item" data-action="open-add-word">➕ Add Word</button>
+    <button class="hamburger-item" data-action="open-settings" type="button">⚙️ Settings</button>
+  </div>
+  <div class="header-actions">
+    <button class="btn btn-ghost" id="btnDash" title="Home Dashboard">🏠</button>
+    <button class="btn btn-ghost" id="btnFlashcards" title="Flashcards (F)">📇 Study</button>
+    <button class="btn btn-ghost" id="btnWordBoard" title="Word Board">📋 Board</button>
+    <button class="btn btn-course" id="btnCourse" title="French Course">📖 Course</button>
+    <button class="btn btn-primary" id="btnQuiz">🎯 Quiz</button>
+    <button class="btn btn-ghost" data-action="open-analytics" title="Stats">📊</button>
+    <button class="btn btn-ghost" id="btnAddWord" title="Add new word (A)" style="font-size:1.2em;min-width:40px">+</button>
+  </div>
+</div>
+
+  <div class="categories-wrap">
+  <div class="categories-bar" id="categoriesBar"></div>
+</div>
+
+<div class="main" id="main">
+  <div class="word-counter" id="wordCounter">Word 1 of 1</div>
+
+  <!-- Progress Stats Bar -->
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item">
+      <span class="stat-icon">🔥</span>
+      <span class="stat-val" id="statStreak">0</span>
+      <span class="stat-label">streak</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon">📚</span>
+      <span class="stat-val" id="statWords">0</span>
+      <span class="stat-label">studied</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon">🎯</span>
+      <span class="stat-val" id="statQuizzes">0</span>
+      <span class="stat-label">quizzes</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon">⭐</span>
+      <span class="stat-val" id="statMastered">0</span>
+      <span class="stat-label">mastered</span>
+    </div>
+  </div>
+
+  <div class="word-card" id="wordCard">
+    <div class="word-image" id="wordImage"></div>
+    <div class="category-badge" id="catBadge"></div>
+    <div class="word-main" id="wordMain"></div>
+    <div class="word-ipa" id="wordIpa"></div>
+    <div class="word-meaning" id="wordMeaning"></div>
+    <div class="word-note" id="wordNote"></div>
+
+    <button class="audio-btn" id="audioBtn" title="Play pronunciation (Space)">
+      🔊
+      <span class="ring"></span>
+      <span class="ring"></span>
+      <span class="ring"></span>
+    </button>
+
+    <div class="examples" id="examplesSection">
+      <h4>Examples</h4>
+      <div id="examplesList"></div>
+    </div>
+  </div>
+
+  <div class="nav-bar">
+    <button class="nav-btn" id="btnPrev" title="Previous (←)">◀</button>
+    <div class="progress-wrap">
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="mainProgress" style="width:0%"></div>
+      </div>
+    </div>
+    <button class="nav-btn" id="btnNext" title="Next (→)">▶</button>
+  </div>
+
+  <div class="shortcuts-hint">
+    <kbd>←</kbd><kbd>→</kbd> navigate &nbsp;
+    <kbd>Space</kbd> play audio &nbsp;
+    <kbd>Q</kbd> quiz &nbsp;
+    <kbd>A</kbd> add word
+  </div>
+
+  <!-- Voice Settings -->
+  <div class="voice-settings">
+    <button class="voice-toggle" id="voiceToggle">
+      🔧 Voice Settings
+      <span id="voiceArrow">▶</span>
+    </button>
+    <div class="voice-panel" id="voicePanel">
+      <label>Voice</label>
+      <select id="voiceSelect"></select>
+      <label>Rate</label>
+      <input type="range" id="voiceRate" min="0.5" max="1.2" step="0.05" value="1.0">
+      <div class="rate-display">Rate: <span id="rateVal">1.0</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add Word Overlay -->
+<div class="overlay" id="addOverlay" role="dialog" aria-modal="true" aria-label="Add Word">
+  <div class="overlay-content" id="addPanel" style="position:relative">
+    <button class="quiz-close" id="addOverlayClose" type="button" style="position:absolute;top:8px;right:8px;font-size:1.2rem;width:44px;height:44px;min-width:44px;background:var(--gray-100);border:1px solid var(--gray-200);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--gray-600);z-index:2">✕</button>
+    <div class="add-handle"></div>
+    <h3>Add New Word or Sentence</h3>
+    <p class="add-sub">Type a French word/sentence — the app fills in the rest automatically.</p>
+
+    <div class="add-field">
+      <label>French Word / Sentence</label>
+      <input type="text" id="addWordInput" placeholder="e.g. Je suis fatigué" autocomplete="off">
+      <div class="add-existing-hint" id="addExistingHint">This word already exists in your vocabulary.</div>
+    </div>
+
+    <div class="add-field">
+      <label>Category</label>
+      <div id="addCategoryOptions"></div>
+    </div>
+
+    <div class="add-field">
+      <label>English Meaning <span class="add-auto-badge" id="autoMeaningBadge" style="display:none">AUTO</span></label>
+      <input type="text" id="addMeaningInput" placeholder="Auto-translated, or type your own">
+    </div>
+
+    <div class="add-field">
+      <label>Note (optional)</label>
+      <input type="text" id="addNoteInput" placeholder="Your personal note or memory trick">
+    </div>
+
+    <button id="addBtn">+ Add to Vocabulary</button>
+    <div id="addStatus" aria-live="assertive"></div>
+    <div class="add-quick-hint">Press <kbd>A</kbd> to open · <kbd>Esc</kbd> to close</div>
+  </div>
+</div>
+
+<!-- Quiz Overlay -->
+<div class="overlay" id="quizOverlay" role="dialog" aria-modal="true" aria-label="Quiz">
+  <div class="overlay-content" style="position:relative">
+    <button class="quiz-close" id="quizClose" type="button">✕</button>
+    <div id="quizStart" class="quiz-start">
+      <h2>🎯 Quiz Mode</h2>
+      <p>Test your French vocabulary</p>
+      <div class="quiz-types">
+        <div class="quiz-type-card" data-type="listen">
+          <div class="icon">🎧</div>
+          <div class="label">Listen & Type</div>
+          <div class="desc">Hear it, write it</div>
+        </div>
+        <div class="quiz-type-card" data-type="fr2en">
+          <div class="icon">🇫🇷→🇬🇧</div>
+          <div class="label">French → English</div>
+          <div class="desc">Translate to English</div>
+        </div>
+        <div class="quiz-type-card" data-type="en2fr">
+          <div class="icon">🇬🇧→🇫🇷</div>
+          <div class="label">English → French</div>
+          <div class="desc">Translate to French</div>
+        </div>
+        <div class="quiz-type-card" data-type="mc">
+          <div class="icon">🔘</div>
+          <div class="label">Multiple Choice</div>
+          <div class="desc">Pick the right answer</div>
+        </div>
+      </div>
+    </div>
+    <div id="quizActive" class="quiz-active" style="display:none">
+      <div class="quiz-header">
+        <span id="qCount"></span>
+        <span id="qStreak" class="streak"></span>
+        <span id="qScore" class="score"></span>
+      </div>
+      <div class="quiz-progress">
+        <div class="quiz-progress-fill" id="qProgress" style="width:0%"></div>
+      </div>
+      <div class="quiz-prompt" id="qPrompt"></div>
+      <div id="qInputArea"></div>
+      <div class="quiz-feedback" id="qFeedback" aria-live="polite"></div>
+      <div class="quiz-hint" id="qHint">Press Enter to check</div>
+    </div>
+    <div id="quizEnd" class="quiz-end" style="display:none"></div>
+  </div>
+</div>
+
+<!-- Word Board Overlay -->
+<div class="overlay" id="wbOverlay" role="dialog" aria-modal="true" aria-label="Word Board">
+  <div class="overlay-content" style="position:relative">
+    <button class="quiz-close" id="wbClose" type="button">✕</button>
+    <div class="wb-search">
+      <input type="text" id="wbSearch" placeholder="Search words...">
+    </div>
+    <div class="wb-body" id="wbBody"></div>
+  </div>
+</div>
+
+<!-- Flashcard Overlay -->
+<div class="overlay" id="flashcardOverlay" role="dialog" aria-modal="true" aria-label="Flashcards">
+  <div class="overlay-content" style="position:relative">
+    <button class="quiz-close" id="fcClose" type="button">✕</button>
+    <div id="fcStart" class="quiz-start">
+      <h2>📇 Flashcard Review</h2>
+      <p>Spaced repetition powered by SM-2 algorithm</p>
+      <div id="fcOverview" style="margin:20px 0"></div>
+      <button class="btn btn-primary" id="btnStartReview" style="margin-top:12px;min-height:48px">▶ Start Review</button>
+    </div>
+    <div id="fcActive" class="quiz-active" style="display:none">
+      <div class="quiz-header">
+        <span id="fcCount"></span>
+        <span id="fcScore" class="score"></span>
+      </div>
+      <div class="quiz-progress"><div class="quiz-progress-fill" id="fcProgress" style="width:0%"></div></div>
+      <div id="fcCardArea"></div>
+      <div class="fc-rating-bar" id="fcRatingBar" style="display:none">
+        <button class="fc-again" data-q="0">Again<small>&lt;1m</small></button>
+        <button class="fc-hard" data-q="2">Hard<small>~5m</small></button>
+        <button class="fc-good" data-q="3">Good<small id="fcGoodInterval"></small></button>
+        <button class="fc-easy" data-q="4">Easy<small id="fcEasyInterval"></small></button>
+        <button class="fc-perfect" data-q="5">Perfect<small id="fcPerfectInterval"></small></button>
+      </div>
+      <div class="fc-session-stats" id="fcSessionStats" aria-live="polite"></div>
+      <div class="fc-swipe-hint">Tap card to flip · Swipe up = Good · Swipe down = Again</div>
+    </div>
+    <div id="fcEnd" class="quiz-end" style="display:none"></div>
+  </div>
+</div>
+
+<!-- Course Module Overlay (additive) -->
+<div class="overlay course-overlay" id="courseOverlay" style="z-index:200">
+  <div class="course-panel">
+    <div class="course-header-bar">
+      <h2 id="courseHeaderTitle">French Course</h2>
+      <button class="course-close-btn" id="courseCloseBtn" type="button" data-action="close-course">✕</button>
+    </div>
+    <div class="course-level-filter" id="courseLevelFilter">
+      <div class="course-level-pill active" data-level="all">All</div>
+      <div class="course-level-pill" data-level="A0">A0</div>
+      <div class="course-level-pill" data-level="A1">A1</div>
+      <div class="course-level-pill" data-level="A2">A2</div>
+    </div>
+    <div class="course-body" id="courseBody"></div>
+  </div>
+</div>
+
+
+<!-- === DASHBOARD OVERLAY === -->
+<div class="dash-overlay" id="dashOverlay">
+  <div class="dash-header" style="position:relative">
+    <button class="quiz-close" data-action="close-dashboard" type="button" style="position:absolute;top:12px;right:12px;font-size:1.2rem;width:44px;height:44px;min-width:44px;background:var(--gray-100);border:1px solid var(--gray-200);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--gray-600)">✕</button>
+    <div class="dash-greeting" id="dashGreeting">Bonjour!</div>
+    <div class="dash-name" id="dashName">French Learner</div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+      <span class="level-badge" id="dashLevel">Lv 1</span>
+      <span class="streak-badge" id="dashStreakBadge"><span class="streak-flame">🔥</span> <span id="dashStreakNum">0</span> day</span>
+    </div>
+  </div>
+  <div class="dash-stats-row">
+    <div class="dash-stat-card"><div class="dash-stat-num" id="dashXP" style="color:var(--blue)">0</div><div class="dash-stat-label">XP</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-num" id="dashWords" style="color:var(--green)">0</div><div class="dash-stat-label">Words</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-num" id="dashMastered" style="color:var(--amber)">0</div><div class="dash-stat-label">Mastered</div></div>
+    <div class="dash-stat-card"><div class="dash-stat-num" id="dashDue" style="color:var(--red)">0</div><div class="dash-stat-label">Due</div></div>
+  </div>
+
+  <div class="dash-section">
+    <div class="dash-section-title">Daily Goal</div>
+    <div class="dash-card" style="text-align:center">
+      <svg class="dash-progress-ring" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--gray-200)" stroke-width="8"/>
+        <circle id="dashGoalRing" cx="60" cy="60" r="52" fill="none" stroke="var(--blue)" stroke-width="8" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div id="dashGoalText" style="font-size:0.9rem;font-weight:600">0 / 20 words today</div>
+    </div>
+  </div>
+
+  <div class="dash-section">
+    <div class="dash-section-title">🔥 Streak Calendar</div>
+    <div class="dash-card" id="streakCalendar"></div>
+  </div>
+
+  <div class="dash-section" style="padding-top:0">
+    <div class="dash-section-title">Word of the Day</div>
+    <div class="dash-word-card" id="dashWordOfDay">
+      <button class="dow-play" id="dashWodSpeak" title="Listen">🔊</button>
+      <div class="dash-word-fr" id="dashWodFr">Bonjour</div>
+      <div class="dash-word-ipa" id="dashWodIpa">/bɔ̃.ʒuʁ/</div>
+      <div class="dash-word-en" id="dashWodEn">Hello / Good day</div>
+      <div class="dash-word-ex" id="dashWodEx"></div>
+    </div>
+  </div>
+
+  <div class="dash-section" style="padding-top:0">
+    <div class="dash-section-title">Daily Quests</div>
+    <div class="dash-quests" id="dashQuests"></div>
+  </div>
+
+  <div class="dash-section" style="padding-top:0">
+    <button class="dash-cta" id="dashStartBtn">Continue Learning</button>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="dash-cta" style="flex:1;background:var(--green)" id="dashReviewBtn">Review Due Cards</button>
+      <button class="dash-cta" style="flex:1;background:var(--purple)" id="dashQuizBtn">Quick Quiz</button>
+    </div>
+  </div>
+</div>
+
+<!-- === ANALYTICS OVERLAY === -->
+<div class="analytics-overlay" id="analyticsOverlay" data-action="close-analytics">
+  <div class="settings-content" data-action="">
+    <div class="analytics-header">
+      <button class="analytics-close" id="analyticsClose" type="button" style="font-size:1.2rem;width:44px;height:44px;min-width:44px">X</button>
+      <div class="analytics-title">Progress Analytics</div>
+  </div>
+  <div class="dash-section">
+    <div class="dash-section-title">Study Activity (Last 90 Days)</div>
+    <div class="heatmap-container" style="padding:0">
+      <div class="heatmap-grid" id="heatmapGrid"></div>
+    </div>
+    <div style="display:flex;gap:4px;align-items:center;margin-top:8px;font-size:0.7rem;color:var(--gray-400)">
+      Less <div style="width:10px;height:10px;border-radius:2px;background:var(--gray-100)"></div>
+      <div style="width:10px;height:10px;border-radius:2px;background:#dcfce7"></div>
+      <div style="width:10px;height:10px;border-radius:2px;background:#86efac"></div>
+      <div style="width:10px;height:10px;border-radius:2px;background:#22c55e"></div>
+      <div style="width:10px;height:10px;border-radius:2px;background:#15803d"></div> More
+    </div>
+  </div>
+  <div class="dash-section" style="padding-top:0">
+    <div class="dash-section-title">Overall Stats</div>
+    <div class="stats-grid">
+      <div class="stat-box"><div class="stat-box-val" id="anTotalStudied">0</div><div class="stat-box-label">Words Studied</div></div>
+      <div class="stat-box"><div class="stat-box-val" id="anMastered">0</div><div class="stat-box-label">Mastered</div></div>
+      <div class="stat-box"><div class="stat-box-val" id="anAvgAccuracy">0%</div><div class="stat-box-label">Avg Accuracy</div></div>
+      <div class="stat-box"><div class="stat-box-val" id="anLongestStreak">0</div><div class="stat-box-label">Best Streak</div></div>
+      <div class="stat-box"><div class="stat-box-val" id="anTotalXP">0</div><div class="stat-box-label">Total XP</div></div>
+      <div class="stat-box"><div class="stat-box-val" id="anTotalReviews">0</div><div class="stat-box-label">Reviews Done</div></div>
+    </div>
+  </div>
+  <div class="dash-section" style="padding-top:0">
+    <div class="dash-section-title">CEFR Progress</div>
+    <div id="anCEFR"></div>
+  </div>
+</div>
+
+<!-- === SETTINGS OVERLAY === -->
+<div class="settings-overlay" id="settingsOverlay" data-action="close-settings">
+  <div class="settings-content" data-action="">
+    <div class="analytics-header">
+      <button class="analytics-close" id="settingsClose" type="button" style="font-size:1.2rem;width:44px;height:44px;min-width:44px">X</button>
+      <div class="analytics-title">Settings</div>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Dark Mode</span>
+      <button class="settings-toggle" id="settingDarkMode"></button>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Daily Goal</span>
+      <input class="settings-input" id="settingDailyGoal" type="number" min="5" max="100" value="20">
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">New Cards / Day</span>
+      <input class="settings-input" id="settingNewCards" type="number" min="5" max="50" value="20">
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">TTS Rate</span>
+      <select class="settings-select" id="settingTTSRate">
+        <option value="0.7">Slow (0.7x)</option>
+        <option value="0.85" selected>Normal (0.85x)</option>
+        <option value="1.0">Fast (1.0x)</option>
+      </select>
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Your Name</span>
+      <input class="settings-input" id="settingName" type="text" value="French Learner" style="width:140px">
+    </div>
+    <div class="settings-row">
+      <span class="settings-label">Reset All Progress</span>
+      <button style="background:var(--red);color:white;border:none;padding:6px 12px;border-radius:8px;font-size:0.8rem;cursor:pointer" id="settingReset">Reset</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./main.js"></script>
+</body>
+</html>

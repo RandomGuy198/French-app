@@ -1,0 +1,9 @@
+node_modules/
+dist/
+audio-cache/
+src/data/lessons.js
+src/data/vocabulary.js
+src/data/cards.js
+*.json
+!package.json
+.smoke-profile/

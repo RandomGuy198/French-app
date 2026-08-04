@@ -1,0 +1,24 @@
+{
+  "name": "french-app",
+  "version": "1.0.0",
+  "description": "French Learning App",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/parse-all.js && vite build",
+    "generate-audio": "python scripts/generate-audio.py",
+    "preview": "vite preview",
+    "test": "npm run test:voice && npm run test:dist && npm run test:smoke && npm run test:regression",
+    "test:voice": "node tests/voice-selection.test.mjs",
+    "test:dist": "node tests/check-dist.mjs",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:regression": "node tests/regression.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "devDependencies": {
+    "vite": "^8.1.5",
+    "vite-plugin-singlefile": "^2.3.3"
+  }
+}
