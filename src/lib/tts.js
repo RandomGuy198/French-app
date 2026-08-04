@@ -30,7 +30,9 @@ function playGoogleTTS(text, lang, rate) {
     let audio = getAudioFromCache(key);
 
     if (!audio) {
-      audio = new Audio(getGoogleTTSUrl(text, lang));
+      audio = new Audio();
+      audio.referrerPolicy = 'no-referrer';
+      audio.src = getGoogleTTSUrl(text, lang);
       audio.preload = 'auto';
       audioCache.set(key, audio);
 

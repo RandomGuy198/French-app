@@ -716,7 +716,9 @@ function _googleTTSSpeak(text, onEnd) {
     try { window.currentAudio.pause(); } catch(e) {}
   }
 
-  var audio = new Audio(url);
+  var audio = new Audio();
+  audio.referrerPolicy = 'no-referrer';
+  audio.src = url;
   window.currentAudio = audio;
 
   try {
@@ -2343,7 +2345,9 @@ function courseSpeak(text, onEnd) {
 function _courseWebSpeak(text, onEnd) {
   var url = 'https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=fr&client=gtx';
   if (window.currentAudio) { try { window.currentAudio.pause(); } catch(e) {} }
-  var audio = new Audio(url);
+  var audio = new Audio();
+  audio.referrerPolicy = 'no-referrer';
+  audio.src = url;
   window.currentAudio = audio;
   try {
     var rate = parseFloat(document.getElementById('voiceRate') ? document.getElementById('voiceRate').value : 1.0) || 1.0;
