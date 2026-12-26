@@ -1,19 +1,24 @@
 {
   "name": "french-app",
-  "version": "1.0.0",
-  "description": "French Learning App",
+  "version": "2.0.0",
+  "description": "French Mastery — Self-learning French studio with Coroq copper-and-glass design",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/parse-all.js && vite build",
-    "generate-audio": "python scripts/generate-audio.py",
+    "build": "vite build",
     "preview": "vite preview",
-    "test": "npm run test:voice && npm run test:dist && npm run test:smoke && npm run test:regression",
+    "recover-data": "node scripts/recover-data.mjs",
+    "test": "node tests/voice-selection.test.mjs && node tests/data-integrity.test.mjs && node tests/check-dist.mjs && node tests/buttons-and-speed.test.mjs",
     "test:voice": "node tests/voice-selection.test.mjs",
+    "test:data": "node tests/data-integrity.test.mjs",
     "test:dist": "node tests/check-dist.mjs",
-    "test:smoke": "node tests/smoke.mjs",
-    "test:regression": "node tests/regression.mjs"
+    "test:buttons": "node tests/buttons-and-speed.test.mjs"
   },
-  "keywords": [],
+  "keywords": [
+    "french",
+    "language-learning",
+    "spaced-repetition",
+    "sm2"
+  ],
   "author": "",
   "license": "ISC",
   "type": "module",

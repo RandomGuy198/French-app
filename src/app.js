@@ -1,24 +1,35 @@
-
 // === DATA (inlined at build time via Vite) ===
 import vocabularyData from './data/vocabulary.json';
 import courseChaptersData from './data/course-chapters.json';
+import courseExercisesData from './data/course-exercises.json';
 import audioMap from './data/audio-map.json';
 import { findBestFrenchVoice } from './lib/voice.js';
+import { UI_ICONS, getCategorySVG, renderWordPosterSVG } from './lib/coroq-icons.js';
+import {
+  initCoroqFX,
+  setNavActive,
+  updateDockSpirit,
+  applySceneSettings,
+  getSceneSettings,
+  applyThemeMode,
+} from './lib/coroq-fx.js';
+import { isSpeechRecognitionSupported, startListening, scorePronunciation } from './lib/speech.js';
+import { clampRate, formatRate, nextPresetRate, verifyCourseFill } from './lib/playback-speed.js';
 
 // === XSS SANITIZATION ===
 function sanitizeHTML(str) {
   if (str == null) return '';
-  var div = document.createElement('div');
+  const div = document.createElement('div');
   div.textContent = String(str);
   return div.innerHTML;
 }
 
 // === SAFE LOCAL STORAGE ===
-var _storageWarnShown = false;
+let _storageWarnShown = false;
 function safeSetLocalStorage(key, value) {
   try {
     localStorage.setItem(key, value);
-  } catch(e) {
+  } catch (e) {
     if (!_storageWarnShown) {
       _storageWarnShown = true;
       showToast('Storage full — some progress may not save', 'warn');
@@ -28,106 +39,166 @@ function safeSetLocalStorage(key, value) {
 function safeGetLocalStorage(key) {
   try {
     return localStorage.getItem(key);
-  } catch(e) {
+  } catch (e) {
     return null;
   }
 }
 function safeParseJSON(str, fallback) {
   try {
     return JSON.parse(str);
-  } catch(e) {
+  } catch (e) {
     return fallback;
   }
 }
-function showToast(message, type) {
-  var toast = document.createElement('div');
-  toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:12px;font-size:0.85rem;font-weight:600;z-index:9999;color:white;box-shadow:0 4px 12px rgba(0,0,0,0.15);transition:opacity 0.3s;max-width:90vw;text-align:center;';
-  if (type === 'warn') { toast.style.background = '#f59e0b'; }
-  else if (type === 'error') { toast.style.background = '#ef4444'; }
-  else { toast.style.background = '#10b981'; }
+
+let _toastTimer = null;
+let _toastRemoveTimer = null;
+function showToast(message, type = 'ok') {
+  clearTimeout(_toastTimer);
+  clearTimeout(_toastRemoveTimer);
+  document.querySelectorAll('.coroq-toast').forEach(el => el.remove());
+  const toast = document.createElement('div');
+  toast.className = 'coroq-toast';
+  toast.dataset.type = type;
   toast.textContent = message;
   document.body.appendChild(toast);
-  setTimeout(function() { toast.style.opacity = '0'; }, 2500);
-  setTimeout(function() { toast.remove(); }, 3000);
+  _toastTimer = setTimeout(() => { toast.style.opacity = '0'; }, 2400);
+  _toastRemoveTimer = setTimeout(() => { toast.remove(); }, 2900);
 }
 
 // === GLOBAL ERROR HANDLER ===
-var errorLog = [];
+let errorLog = [];
 function logError(source, msg, line, stack) {
-  var entry = { time: new Date().toISOString(), source: source, msg: String(msg), line: line || 0, stack: stack || '' };
-  errorLog.push(entry);
+  errorLog.push({ time: new Date().toISOString(), source, msg: String(msg), line: line || 0, stack: stack || '' });
   if (errorLog.length > 100) errorLog = errorLog.slice(-100);
   safeSetLocalStorage('errorLog', JSON.stringify(errorLog));
 }
-var savedErrorLog = safeGetLocalStorage('errorLog');
+const savedErrorLog = safeGetLocalStorage('errorLog');
 if (savedErrorLog) errorLog = safeParseJSON(savedErrorLog, []);
-window.onerror = function(msg, url, line, col, err) {
+window.onerror = function (msg, url, line, col, err) {
   logError('window.onerror', msg, line, err && err.stack);
   return false;
 };
-window.addEventListener('unhandledrejection', function(e) {
+window.addEventListener('unhandledrejection', e => {
   logError('unhandledrejection', e.reason ? e.reason.message || String(e.reason) : 'Unknown', 0, '');
 });
+
 // === AUDIO FEEDBACK ===
-var _audioCtx = null;
+let _audioCtx = null;
 function getAudioCtx() {
-  if (!_audioCtx) try { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  if (!_audioCtx) {
+    try { _audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  }
   return _audioCtx;
 }
 function playCorrectSound() {
+  if (!getSettings().soundFx) return;
   try {
-    var ctx = getAudioCtx(); if (!ctx) return;
-    var osc = ctx.createOscillator(); var gain = ctx.createGain();
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.type = 'sine'; osc.frequency.setValueAtTime(523, ctx.currentTime);
-    osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1);
-    osc.frequency.setValueAtTime(784, ctx.currentTime + 0.2);
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.4);
-    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.4);
-  } catch(e) {}
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const t = ctx.currentTime;
+    [523.25, 659.25, 783.99].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t + i * 0.075);
+      gain.gain.setValueAtTime(0.001, t + i * 0.075);
+      gain.gain.exponentialRampToValueAtTime(0.14, t + i * 0.075 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + i * 0.075 + 0.24);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t + i * 0.075);
+      osc.stop(t + i * 0.075 + 0.26);
+    });
+  } catch (e) {}
 }
 function playWrongSound() {
+  if (!getSettings().soundFx) return;
   try {
-    var ctx = getAudioCtx(); if (!ctx) return;
-    var osc = ctx.createOscillator(); var gain = ctx.createGain();
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.type = 'square'; osc.frequency.setValueAtTime(200, ctx.currentTime);
-    osc.frequency.setValueAtTime(150, ctx.currentTime + 0.15);
-    gain.gain.setValueAtTime(0.15, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.3);
-  } catch(e) {}
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(220, t);
+    osc.frequency.linearRampToValueAtTime(165, t + 0.22);
+    gain.gain.setValueAtTime(0.12, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.28);
+  } catch (e) {}
 }
-// === VOCABULARY DATA ===
+
+// === STATE ===
 let VOCABULARY = [];
-
-
-// === APP STATE ===
-let vocab = [];
+let COURSE_CHAPTERS = [];
+let COURSE_EXERCISES = new Map();
 let filteredVocab = [];
 let currentIdx = 0;
-let currentCategory = "All";
-
-// === DOM HELPERS ===
+let currentCategory = 'All';
 const $ = id => document.getElementById(id);
 
-// === WORD IMAGES (Unsplash API - free stock photos) ===
+const FRENCH_ACCENTS = ['é', 'è', 'ê', 'ë', 'à', 'â', 'ç', 'ù', 'û', 'ô', 'î', 'ï', 'œ'];
+
+function insertAtCursor(input, char) {
+  if (!input) return;
+  const start = input.selectionStart != null ? input.selectionStart : input.value.length;
+  const end = input.selectionEnd != null ? input.selectionEnd : input.value.length;
+  input.value = input.value.slice(0, start) + char + input.value.slice(end);
+  input.focus();
+  try { input.setSelectionRange(start + char.length, start + char.length); } catch (e) {}
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function buildAccentBar(container, targetInput) {
+  if (!container || !targetInput) return;
+  container.innerHTML = '';
+  FRENCH_ACCENTS.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'accent-key';
+    btn.textContent = ch;
+    btn.setAttribute('aria-label', `Insert ${ch}`);
+    btn.onmousedown = e => e.preventDefault();
+    btn.onclick = () => insertAtCursor(targetInput, ch);
+    container.appendChild(btn);
+  });
+}
+
+// === WORD IMAGES (Unsplash API optional progressive enhancement over Coroq poster SVG) ===
 const imageCache = {};
 const UNSPLASH_KEY = '-uDM4QQrwC-1cJ3Nt0sDMQzaDstPx0P5mtkGRiML1lM';
 
 function updateAllImageElements(word, url) {
-  document.querySelectorAll('[data-word]').forEach(el => {
-    if (el.dataset.word === word) {
-      el.innerHTML = '<img src="' + url + '" alt="' + word + '" loading="lazy" onerror="imgFallback(this)">';
+  if (!url) return;
+  document.querySelectorAll('[data-word-img]').forEach(el => {
+    if (el.dataset.wordImg === word && !el.querySelector('img.word-photo')) {
+      const img = document.createElement('img');
+      img.className = 'word-photo';
+      img.src = url;
+      img.alt = word;
+      img.loading = 'lazy';
+      img.onload = () => img.classList.add('loaded');
+      img.onerror = () => img.remove();
+      el.appendChild(img);
     }
   });
 }
 
 async function fetchImage(keyword, word) {
   if (imageCache[keyword] !== undefined) return imageCache[keyword];
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    imageCache[keyword] = '';
+    return '';
+  }
   try {
     const res = await fetch('https://api.unsplash.com/search/photos?query=' + encodeURIComponent(keyword) + '&per_page=1&client_id=' + UNSPLASH_KEY);
+    if (!res.ok) { imageCache[keyword] = ''; return ''; }
     const data = await res.json();
     if (data.results && data.results.length > 0) {
       const url = data.results[0].urls.small;
@@ -140,822 +211,731 @@ async function fetchImage(keyword, word) {
   return '';
 }
 
-function prefetchImagesForWords(words) {
-  return Promise.all(words.map(w => {
-    const word = w.word.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/[^a-z]/gi, '');
-    const meaning = w.meaning.split('/')[0].split(' (')[0].trim().toLowerCase();
-    const M = getKeywordMap();
-    const kw = M[word] || M[meaning];
-    if (!kw || imageCache[kw] !== undefined) return Promise.resolve();
-    return fetchImage(kw, w.word);
-  }));
-}
-
 function getKeywordMap() {
   return {
-    // Greetings & Politeness
-    'bonjour':'sunrise greeting','bonsoir':'sunset evening','merci':'thank you gratitude',
-    'salut':'wave hello friend','aurevoir':'goodbye departure','excusezmoi':'apology pardon',
-    'bonnenuit':'sleep goodnight','bonnejournee':'sunshine day','bonappetit':'meal eating',
-    'demander':'question asking','pardonner':'forgive pardon',
-    // Family
-    'famille':'family together portrait','mere':'mother woman','pere':'father man',
-    'frere':'brothers siblings','soeur':'sisters family','enfant':'child happy kids',
-    'bebe':'baby newborn infant','grandmere':'grandmother elderly','grandpere':'grandfather wise',
-    'oncle':'uncle family','tante':'aunt family','cousin':'cousin relatives',
-    'epoux':'married couple wedding','epouse':'bride wedding','fils':'son boy',
-    'fille':'daughter girl','parents':'parents family together',
-    // Body
-    'tete':'head brain','oeil':'eye closeup vision','yeux':'eyes face closeup',
-    'oreille':'ear listening','nez':'nose face','bouche':'mouth speaking smile',
-    'dent':'tooth smile dentist','dents':'teeth smile','langue':'tongue speaking',
-    'cheveux':'hair hairstyle','visage':'face portrait','main':'hand reaching grasp',
-    'mains':'hands working craft','bras':'arm strength muscle',
-    'jambe':'leg walking running','jambes':'legs running stride',
-    'pied':'foot shoe step','pieds':'feet walking barefoot',
-    'dos':'back posture','ventre':'stomach belly',
-    'coeur':'heart love red','cerveau':'brain thinking neuroscience',
-    'sang':'blood red','peau':'skin texture hand',
-    'genou':'knee bend','coude':'elbow arm','epaule':'shoulder strength',
-    'doigt':'finger pointing touch',
-    'gorge':'throat singing','front':'forehead brow face','joue':'cheek blush face',
-    // Food & Drink
-    'pain':'bread bakery baguette','fromage':'cheese board tasting',
-    'vin':'wine glass red','cafe':'coffee cup espresso','the':'tea cup hot',
-    'lait':'milk glass white','beurre':'butter cooking','sucre':'sugar cubes sweet',
-    'sel':'salt shaker cooking','eau':'water glass bottle fresh',
-    'jus':'juice orange fresh','biere':'beer glass drink',
-    'chocolat':'chocolate bar sweet','gateau':'cake birthday celebration',
-    'pomme':'apple fruit red','banane':'banana tropical fruit',
-    'orange':'orange fruit citrus','fraise':'strawberry red fresh',
-    'carotte':'carrot orange vegetable','tomate':'tomato red fresh',
-    'salad':'salad fresh bowl greens','salade':'salad fresh bowl greens',
-    'poulet':'chicken roast cooked','boeuf':'beef steak meat',
-    'porc':'pork meat cut','agneau':'lamb meat dinner',
-    'crepe':'crepe thin pancake','croissant':'croissant bakery breakfast',
-    'baguette':'baguette bread french','confiture':'jam preserve spread',
-    'miel':'honey golden jar','huile':'oil olive bottle',
-    'herbe':'herb green fresh','sauce':'sauce cooking pan',
-    'riz':'rice bowl grain','pate':'pasta italian noodles',
-    'soupe':'soup bowl warm','pizza':'pizza slice italian',
-    'sandwich':'sandwich deli lunch','omelette':'egg omelette pan cooking',
-    'bonbon':'candy colorful sweets','nourriture':'food feast table',
-    'repas':'meal dining table','petitdejeuner':'breakfast morning table',
-    'cuisiner':'cooking kitchen chef','manger':'eating meal fork',
-    'boire':'drinking glass cup','frire':'frying pan cooking',
-    // Kitchen & Restaurant
-    'cuisine':'kitchen modern cooking','four':'oven baking kitchen',
-    'assiette':'plate dining table','verre':'glass drinking cup',
-    'tasse':'cup coffee tea','fourchette':'fork dining table',
-    'couteau':'knife kitchen sharp','cuillere':'spoon soup eating',
-    'casserole':'pot cooking stove','frigo':'refrigerator kitchen',
-    'restaurant':'restaurant dining ambiance','serveur':'waiter restaurant serving',
-    'addition':'bill check restaurant','commande':'order menu restaurant',
-    'table':'table dining chairs','chaise':'chair seating furniture',
-    // Transport & Places
-    'maison':'house home exterior','appartement':'apartment building',
-    'chambre':'bedroom cozy bed','salon':'livingroom sofa couch',
-    'jardin':'garden flowers plants','garage':'garage car door',
-    'voiture':'car driving road','bus':'bus city transit',
-    'train':'train railway station','avion':'airplane sky flying',
-    'bateau':'boat water sailing','velo':'bicycle cycling road',
-    'moto':'motorcycle road helmet','taxi':'taxi cab city street',
-    'metro':'subway underground station','camion':'truck highway road',
-    'gare':'train station platform','aeroport':'airport terminal plane',
-    'route':'road highway driving','pont':'bridge river architecture',
-    'autoroute':'motorway highway','billet':'ticket travel boarding',
-    'valise':'suitcase luggage travel','passeport':'passport travel document',
-    'voyage':'travel adventure map','gauche':'left arrow direction',
-    'droite':'right arrow direction','rue':'street city buildings',
-    'parc':'park green trees bench','ville':'city skyline urban',
-    'plage':'beach sand ocean','montagne':'mountain peak snow',
-    'foret':'forest trees woods','lac':'lake calm water reflection',
-    'mer':'sea ocean waves','ocean':'ocean deep blue',
-    'champ':'field harvest farm','cascade':'waterfall water nature',
-    // School & Education
-    'ecole':'school building education','universite':'university campus',
-    'classe':'classroom desks students','professeur':'teacher classroom board',
-    'eleve':'student studying desk','cahier':'notebook writing study',
-    'stylo':'pen writing ink','crayon':'pencil drawing sketch',
-    'papier':'paper white sheet','livre':'book reading pages',
-    'bibliotheque':'library books shelves','tableau':'blackboard chalk teaching',
-    'apprendre':'learning reading book','etudier':'studying desk books',
-    'lire':'reading book pages','ecrire':'writing pen hand',
-    // Nature
-    'arbre':'tree nature green','fleur':'flower bloom colorful',
-    'plante':'plant green leaf','feuille':'leaf green autumn',
-    'etoile':'star night sky','lune':'moon night crescent',
-    'soleil':'sun sunshine bright','ciel':'sky blue clouds',
-    'nuage':'cloud sky white','pluie':'rain raindrops window',
-    'neige':'snow winter cold','vent':'wind trees blowing',
-    'orage':'storm lightning dark','printemps':'spring blossom flowers',
-    'ete':'summer beach sunshine','automne':'autumn fall leaves orange',
-    'hiver':'winter snow cold',
-    // Animals
-    'chien':'dog puppy pet','chat':'cat kitten pet',
-    'oiseau':'bird flying sky','poisson':'fish aquarium ocean',
-    'cheval':'horse riding field','vache':'cow farm milk',
-    'cochon':'pig farm pink','mouton':'sheep wool field',
-    'canard':'duck pond water','lapin':'rabbit bunny garden',
-    'souris':'mouse small rodent','lion':'lion safari savanna',
-    'tigre':'tiger jungle stripes','ours':'bear forest brown',
-    'loup':'wolf forest night','renard':'fox forest orange',
-    'singe':'monkey jungle tree','elephant':'elephant safari trunk',
-    'baleine':'whale ocean marine','dauphin':'dolphin ocean jumping',
-    'tortue':'turtle sea shell','cygne':'swan lake graceful',
-    'hibou':'owl night wisdom',
-    // Clothing
-    'chemise':'shirt clothing collar','pantalon':'pants jeans clothing',
-    'robe':'dress fashion woman','jupe':'skirt fashion woman',
-    'veste':'jacket style coat','manteau':'coat winter warm',
-    'chapeau':'hat fashion brim','echarpe':'scarf winter warm neck',
-    'chaussures':'shoes pair feet','bottes':'boots leather winter',
-    'pull':'sweater knit warm','costume':'suit formal business',
-    'lunettes':'glasses reading eyes','montre':'watch wrist time',
-    'sac':'bag handbag carry',
-    // Emotions
-    'heureux':'happy smile joy','triste':'sad tears crying',
-    'colere':'angry red face','peur':'scared fear face',
-    'amour':'love heart romance','joie':'joy celebrate dancing',
-    'espoir':'hope light sunrise','courage':'courage brave strength',
-    'calme':'calm peaceful zen','fatigue':'tired yawning sleepy',
-    'force':'strength muscle power',
-    // Weather
-    'temperature':'thermometer temperature hot',
-    'chaud':'hot sun summer','froid':'cold winter snow ice',
-    'brume':'mist fog morning','eclair':'lightning flash night',
-    'arcenciel':'rainbow colorful sky',
-    // Time
-    'jour':'day sunrise morning','nuit':'night stars moon',
-    'matin':'morning dawn sunrise','soir':'evening sunset',
-    'heure':'hour clock face','temps':'time clock hours',
-    'aujourd':'today morning sun','hier':'yesterday sunset past',
-    'demain':'tomorrow sunrise future','maintenant':'now clock urgent',
-    'toujours':'always forever infinite','jamais':'never empty void',
-    // Technology
-    'telephone':'phone mobile smartphone','ordinateur':'computer laptop desk',
-    'internet':'internet globe network','email':'email inbox message',
-    'video':'video play screen','photo':'photo camera picture',
-    'camera':'camera lens photograph','musique':'music headphones notes',
-    'film':'movie cinema screen','television':'television tv screen',
-    'message':'message text chat bubble','wifi':'wifi signal wireless',
-    'ecran':'screen display monitor','clavier':'keyboard typing computer',
-    'casque':'headphones music audio','micro':'microphone recording voice',
-    // Sports
-    'football':'soccer ball stadium','basketball':'basketball hoop court',
-    'tennis':'tennis racket court','natation':'swimming pool water',
-    'course':'running track athlete','danse':'dancing music party',
-    'chant':'singing microphone stage','sport':'sports athlete fitness',
-    'match':'match game competition','victoire':'victory trophy celebration',
-    'medaille':'medal gold champion','yoga':'yoga meditation peaceful',
-    'surf':'surfing ocean wave','ski':'skiing snow mountain',
-    // Professions
-    'medecin':'doctor hospital stethoscope','infirmier':'nurse hospital care',
-    'avocat':'lawyer court books','ingenieur':'engineer blueprint design',
-    'pilote':'pilot airplane cockpit','pompier':'firefighter fire truck',
-    'boulanger':'baker bread bakery','cuisinier':'chef kitchen cooking',
-    'peintre':'painter canvas art','musicien':'musician instrument concert',
-    'acteur':'actor stage theater','photographe':'photographer camera lens',
-    'scientifique':'scientist laboratory flask','artiste':'artist canvas paint',
-    'ecrivain':'writer pen book manuscript','jardinier':'gardener plants garden',
-    // Materials & Colors
-    'bois':'wood timber forest','metal':'metal steel industrial',
-    'cuir':'leather brown belt','or':'gold jewelry shining',
-    'rouge':'red color paint','bleu':'blue color ocean',
-    'vert':'green color forest','jaune':'yellow color sunshine',
-    'noir':'black dark night','blanc':'white snow clean',
-    'rose':'pink flower soft','violet':'purple lavender flower',
-    // Abstract
-    'vie':'life journey sunset','monde':'world globe earth',
-    'liberte':'freedom bird flying','beaute':'beauty flower nature',
-    'succes':'success achievement trophy','histoire':'history ancient ruins',
-    'tradition':'tradition festival celebration','fete':'party celebration confetti',
-    'cadeau':'gift wrapped present',
-    'facile':'easy simple straightforward','difficile':'difficult puzzle hard',
-    'rapide':'fast lightning speed','lent':'slow turtle steady',
-    'fort':'strong muscle power','grand':'big tall large',
-    'petit':'small tiny miniature','nouveau':'new fresh shiny',
-    'vieux':'old vintage antique','jeune':'young fresh youth',
-    'propre':'clean sparkling fresh','sale':'dirty messy mud',
-    // Household
-    'lit':'bed bedroom sleeping','canape':'sofa couch living room',
-    'lampe':'lamp light glow','bougie':'candle flame light',
-    'miroir':'mirror reflection','tapis':'carpet rug floor',
-    // Actions
-    'aller':'walking go feet','venir':'coming arriving approaching',
-    'partir':'leaving departure waving','arriver':'arriving destination welcome',
-    'sortir':'exiting leaving door','entrer':'entering doorway inside',
-    'ouvrir':'opening door unlock','fermer':'closing door lock',
-    'chercher':'searching looking magnifying','trouver':'finding discovery found',
-    'penser':'thinking thought bubble','vouloir':'wanting wishing star',
-    'voir':'seeing eye vision look','jouer':'playing game fun',
-    'dormir':'sleeping bed pillow','marcher':'walking feet path',
-    'courir':'running track athlete','nager':'swimming pool water',
-    'conduire':'driving car road','voyager':'traveling map luggage',
-    'nettoyer':'cleaning broom sweep','laver':'washing water soap',
-    'construire':'building construction blocks','dessiner':'drawing sketching pencil',
-    'peindre':'painting canvas brush','chanter':'singing microphone music',
-    'rire':'laughing smiling joy','pleurer':'crying tears sad',
-    'sourire':'smiling happy face','comprendre':'understanding lightbulb idea',
-    'attendre':'waiting clock patient','choisir':'choosing selecting option',
-    'preparer':'preparing setting up',
-    'abeille':'bee flower honey',
-    'ail':'garlic cloves',
-    'ane':'donkey farm ears',
-    'architecte':'architect blueprint building design',
-    'armoire':'wardrobe closet doors bedroom',
-    'ascenseur':'elevator doors button',
-    'banque':'bank building money finance',
-    'boisson':'drink beverage glass',
-    'bol':'bowl ceramic soup',
-    'boucher':'butcher meat shop apron',
-    'boulangerie':'bakery bread shop window',
-    'boulevard':'boulevard wide street trees',
-    'bracelet':'bracelet jewelry wrist',
-    'branche':'tree branch leaves bark',
-    'bureau':'desk office workspace',
-    'caisse':'cash register checkout counter',
-    'canicule':'heatwave sun hot summer',
-    'carnet':'notebook spiral paper',
-    'carre':'square shape geometry',
-    'catalogue':'catalog brochure pages',
-    'cercle':'circle geometric shape',
-    'chauffeur':'driver steering wheel car',
-    'cheville':'ankle foot',
-    'chevreuil':'deer forest brown',
-    'cinema':'cinema movie theater marquee',
-    'coeur':'heart love red',
-    'coiffeur':'hairdresser scissors salon',
-    'commode':'dresser furniture drawers',
-    'comptable':'accountant calculator office',
-    'corbeau':'crow bird black',
-    'cou':'neck throat',
-    'cours':'lesson class lecture room',
-    'couvert':'place setting fork knife plate',
-    'couverture':'blanket cozy warm bed',
-    'creme':'cream dairy',
-    'crepes':'crepes thin pancake french',
-    'dessert':'dessert cake sweet',
-    'devoir':'homework notebook studying',
-    'dictionnaire':'dictionary book reference',
-    'eglise':'church steeple architecture',
-    'entree':'appetizer starter plate',
-    'epices':'spices jars colorful cooking',
-    'etiquette':'price tag label',
-    'evier':'kitchen sink faucet water',
-    'examen':'exam test paper classroom',
-    'fichier':'file cabinet folders office',
-    'fleuve':'river wide water landscape',
-    'fontaine':'fountain water stone public',
-    'fourmi':'ant colony insect',
-    'fromageblanc':'cottage cheese white',
-    'fruit':'fruit basket',
-    'garcon':'waiter restaurant serving',
-    'gomme':'eraser pink pencil',
-    'grele':'hail ice storm',
-    'grenouille':'frog pond green',
-    'gris':'gray color neutral',
-    'hopital':'hospital building entrance',
-    'hotel':'hotel building lobby entrance',
-    'ile':'island ocean tropical',
-    'immeuble':'apartment building facade',
-    'infirmiere':'nurse hospital uniform',
-    'insecte':'insect bug closeup',
-    'journaliste':'journalist camera microphone press',
-    'lecon':'lesson teaching whiteboard',
-    'legume':'vegetables fresh',
-    'livreur':'delivery person package truck',
-    'magasin':'store shop window display',
-    'mairie':'town hall building government',
-    'marche':'market stall fresh produce',
-    'marron':'brown color earth',
-    'mayonnaise':'mayonnaise sauce jar',
-    'mecanicien':'mechanic car workshop tools',
-    'medicament':'medicine pills pharmacy',
-    'menton':'chin face profile',
-    'menu':'restaurant menu card',
-    'menuisier':'carpenter wood workshop tools',
-    'meuble':'furniture living room',
-    'moustique':'mosquito insect',
-    'musee':'museum art gallery building',
-    'oignon':'onion vegetable',
-    'ongle':'fingernail hand',
-    'oreiller':'pillow bed sleeping',
-    'ovale':'oval shape smooth',
-    'panier':'shopping basket handle',
-    'pansement':'bandage first aid',
-    'papillon':'butterfly wings colorful',
-    'perroquet':'parrot colorful tropical',
-    'pharmacie':'pharmacy green cross medicine',
-    'pierre':'stone rock pebble',
-    'pigeon':'pigeon bird urban',
-    'plat':'plate food dish served',
-    'poele':'frying pan cooking stove',
-    'poitrine':'chest torso',
-    'policier':'police officer uniform badge',
-    'pommedeterre':'potato vegetable',
-    'poste':'post office mail letter',
-    'poubelle':'trash can garbage bin',
-    'poule':'hen chicken coop',
-    'prix':'price tag label store',
-    'quartier':'neighborhood street buildings',
-    'refrigerateur':'refrigerator kitchen appliance',
-    'regle':'ruler straightedge measuring',
-    'riviere':'river flowing water stones',
-    'rond':'circle round shape',
-    'ruisseau':'stream creek water rocks',
-    'serpent':'snake reptile',
-    'serveuse':'waitress serving tray restaurant',
-    'supermarche':'supermarket shopping aisle',
-    'tailleur':'tailor measuring tape fabric',
-    'tempete':'storm clouds dark sky',
-    'terre':'earth soil ground',
-    'theatre':'theater stage curtain red',
-    'tiroir':'drawer furniture open',
-    'triangle':'triangle shape three sides',
-    'trousse':'pencil case school supplies',
-    'vaccin':'vaccine syringe medical',
-    'vaisselle':'dishes plates clean kitchen',
-    'vallee':'valley mountains green',
-    'veterinaire':'veterinarian animal clinic',
-    'viande':'meat steak',
-    'vinaigre':'vinegar bottle kitchen',
-    'moutarde':'mustard jar condiment',
-    'boucherie':'butcher shop meat display',
-    'lievre':'hare rabbit wild',
+    bonjour: 'sunrise greeting', bonsoir: 'sunset evening', merci: 'thank you gratitude',
+    salut: 'wave hello friend', aurevoir: 'goodbye departure', bonnenuit: 'sleep goodnight',
+    famille: 'family together portrait', mere: 'mother woman', pere: 'father man',
+    frere: 'brothers siblings', soeur: 'sisters family', enfant: 'child happy kids',
+    pain: 'bread bakery baguette', fromage: 'cheese board tasting', vin: 'wine glass red',
+    cafe: 'coffee cup espresso', the: 'tea cup hot', eau: 'water glass bottle',
+    croissant: 'croissant bakery breakfast', baguette: 'baguette bread french',
+    maison: 'house home exterior', voiture: 'car driving road', train: 'train railway station',
+    avion: 'airplane sky flying', bateau: 'boat water sailing', velo: 'bicycle cycling road',
+    ecole: 'school building education', livre: 'book reading pages', musique: 'music headphones',
+    chien: 'dog puppy pet', chat: 'cat kitten pet', oiseau: 'bird flying sky',
+    soleil: 'sun sunshine bright', lune: 'moon night crescent', pluie: 'rain raindrops window',
+    neige: 'snow winter cold', plage: 'beach sand ocean', montagne: 'mountain peak snow',
+    coeur: 'heart love red', heureux: 'happy smile joy', triste: 'sad tears',
+    restaurant: 'french cafe restaurant', voyage: 'paris travel tourism', fleur: 'flower bloom',
   };
 }
 
 function getWordImage(w) {
-  const word = w.word.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g,'oe').replace(/æ/g,'ae').replace(/[^a-z]/gi, '');
-  const meaning = w.meaning.split('/')[0].split(' (')[0].trim().toLowerCase();
+  const norm = w.word.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z]/gi, '');
+  const meaning = (w.meaning || '').split('/')[0].split(' (')[0].trim().toLowerCase();
   const M = getKeywordMap();
-  const kw = M[word] || M[meaning];
+  const kw = M[norm] || M[meaning];
   if (!kw) return '';
   if (imageCache[kw] !== undefined) return imageCache[kw];
   fetchImage(kw, w.word);
   return '';
 }
-function getCategoryIcon(cat) {
-  const icons = {
-    'Greetings': '👋', 'Numbers': '🔢', 'Colors': '🎨', 'Food': '🍽️',
-    'Family': '👨‍👩‍👧', 'Body': '🫀', 'Clothing': '👕', 'House': '🏠',
-    'Travel': '✈️', 'Time': '⏰', 'Weather': '🌤️', 'Animals': '🐾',
-    'Nature': '🌿', 'Emotions': '😊', 'Verbs': '⚡', 'Adjectives': '📝',
-    'Question Words': '❓', 'Prepositions': '📍', 'Conjunctions': '🔗',
-    'Phrases': '💬', 'Transport': '🚗', 'Shopping': '🛒', 'Work': '💼',
-    'Education': '📚', 'Health': '💊', 'Technology': '💻', 'Sports': '⚽',
-    'Music': '🎵', 'Art': '🎨', 'Science': '🔬', 'Politics': '🏛️',
-    'Religion': '🙏', 'Culture': '🎭', 'Legal': '⚖️', 'Economy': '💰'
-  };
-  return icons[cat] || '📚';
+
+function prefetchImagesForWords(words) {
+  return Promise.allSettled(words.slice(0, 6).map(w => {
+    const url = getWordImage(w);
+    return Promise.resolve(url);
+  }));
 }
 
-function show(el) { el.style.display = ''; }
-function hide(el) { el.style.display = 'none'; }
-function showBlock(el) { el.style.display = 'block'; }
-function showFlex(el) { el.style.display = 'flex'; }
+// === AUDIO ENGINE (Android Native -> Local MP3 audioMap -> Google TTS -> Web Speech) ===
+let _ttsId = 0;
+const _ttsCb = {};
+let androidReady = !!(window.AndroidTTS && window.AndroidTTS.isReady && window.AndroidTTS.isReady());
+let _activeAudioBtn = null;
+let _activeCleanup = null;
+let _speakTimer = null;
 
-// === CATEGORIES + RENDER ===
-function scrollCategories(dir) {
-  var bar = $('categoriesBar');
-  var scrollAmount = 150;
-  bar.scrollBy({ left: dir * scrollAmount, behavior: 'smooth' });
+window._onAndroidTTSReady = function () { androidReady = true; };
+window._onAndroidTTSStart = function (id) { const c = _ttsCb[id]; if (c && c.start) c.start(); };
+window._onAndroidTTSDone = function (id) { const c = _ttsCb[id]; if (c && c.done) c.done(); delete _ttsCb[id]; };
+window._onAndroidTTSFail = function (id) { const c = _ttsCb[id]; if (c && c.fail) c.fail(); delete _ttsCb[id]; };
+
+const _trimmedAudioMap = new Map();
+for (const [k, v] of Object.entries(audioMap)) {
+  const tk = k.trim().toLowerCase();
+  if (!_trimmedAudioMap.has(tk)) _trimmedAudioMap.set(tk, v);
+  const np = tk.replace(/[.!?]+$/g, '').trim();
+  if (np && !_trimmedAudioMap.has(np)) _trimmedAudioMap.set(np, v);
 }
 
-function renderCategories() {
-  const cats = [...new Set(VOCABULARY.map(v => v.category))];
-  const bar = $('categoriesBar');
-  bar.innerHTML = '<button class="pill active" data-cat="All">📚 All</button>';
-  cats.forEach(c => {
-    bar.innerHTML += `<button class="pill" data-cat="${c}">${getCategoryIcon(c)} ${c}</button>`;
-  });
-  bar.querySelectorAll('.pill').forEach(p => {
-    p.onclick = () => {
-      bar.querySelectorAll('.pill').forEach(x => x.classList.remove('active'));
-      p.classList.add('active');
-      currentCategory = p.dataset.cat;
-      filterWords();
-      currentIdx = 0;
-      renderWord();
-    };
-  });
+function lookupAudioFile(text) {
+  if (!text) return null;
+  if (audioMap[text]) return audioMap[text];
+  const trimmed = text.trim();
+  if (audioMap[trimmed]) return audioMap[trimmed];
+  const cap = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  if (audioMap[cap]) return audioMap[cap];
+  const low = trimmed.toLowerCase();
+  if (audioMap[low]) return audioMap[low];
+  if (_trimmedAudioMap.has(low)) return _trimmedAudioMap.get(low);
+  const noPunct = low.replace(/[.!?]+$/g, '').trim();
+  if (noPunct && _trimmedAudioMap.has(noPunct)) return _trimmedAudioMap.get(noPunct);
+  return null;
 }
 
-function filterWords() {
-  if (currentCategory === 'All') {
-    filteredVocab = [...VOCABULARY];
-  } else {
-    filteredVocab = VOCABULARY.filter(v => v.category === currentCategory);
+function _clearPlayingClasses() {
+  if (_activeAudioBtn) {
+    _activeAudioBtn.classList.remove('playing');
+    _activeAudioBtn = null;
   }
-  $('wordCounter').textContent = `Word ${currentIdx + 1} of ${filteredVocab.length}`;
-}
-
-function renderWord() {
-  if (!filteredVocab.length) return;
-  const w = filteredVocab[currentIdx];
-  recordWordStudied(w.word);
-  $('catBadge').textContent = getCategoryIcon(w.category) + ' ' + w.category;
-  $('wordMain').textContent = w.word;
-  $('wordIpa').textContent = w.ipa;
-  $('wordMeaning').textContent = w.meaning;
-  // Image
-  const imgUrl = getWordImage(w);
-  const imgEl = $('wordImage');
-  imgEl.dataset.word = w.word;
-  imgEl.style.display = 'block';
-  imgEl.className = 'word-image';
-  imgEl.innerHTML = '';
-  if (imgUrl) {
-    const img = document.createElement('img');
-    img.src = imgUrl;
-    img.alt = w.word;
-    img.loading = 'lazy';
-    img.onerror = function() { imgFallback(this); };
-    imgEl.appendChild(img);
-  } else {
-    const ph = document.createElement('div');
-    ph.className = 'img-loading';
-    ph.textContent = '🔍 Loading image...';
-    imgEl.appendChild(ph);
-  }
-  if (w.note) {
-    show($('wordNote'));
-    $('wordNote').textContent = w.note;
-  } else {
-    hide($('wordNote'));
-  }
-  // Examples
-  const exList = $('examplesList');
-  if (w.examples && w.examples.length) {
-    show($('examplesSection'));
-    exList.innerHTML = '';
-    w.examples.forEach(function(ex) {
-      const row = document.createElement('div');
-      row.className = 'example-item';
-      row.style.cursor = 'pointer';
-      row.dataset.speak = ex;
-      row.innerHTML = '<span style="display:flex;align-items:center;gap:8px"><span style="font-size:1.1em">▶</span><span></span></span>';
-      row.querySelector('span:last-child').textContent = ex;
-      row.onclick = function() { speakWord(this.dataset.speak); };
-      exList.appendChild(row);
-    });
-  } else {
-    hide($('examplesSection'));
-  }
-  // Progress
-  const pct = ((currentIdx + 1) / filteredVocab.length) * 100;
-  $('mainProgress').style.width = pct + '%';
-  $('wordCounter').textContent = `Word ${currentIdx + 1} of ${filteredVocab.length}`;
-  // Nav buttons
-  $('btnPrev').disabled = currentIdx === 0;
-  $('btnNext').disabled = currentIdx >= filteredVocab.length - 1;
-  // Re-trigger animations
-  const card = $('wordCard');
-  card.classList.remove('animating-left', 'animating-right');
-  card.offsetHeight; // reflow
-  var lastIdx = window._lastWordIdx !== undefined ? window._lastWordIdx : currentIdx;
-  if (currentIdx > lastIdx) {
-    card.classList.add('animating-left');
-  } else if (currentIdx < lastIdx) {
-    card.classList.add('animating-right');
-  }
-  window._lastWordIdx = currentIdx;
-  // Audio only on explicit button press
-}
-
-// === TTS: Android native TTS → Web Speech API fallback ===
-var _ttsId = 0;
-var _ttsCb = {};
-var androidReady = !!(window.AndroidTTS && window.AndroidTTS.isReady && window.AndroidTTS.isReady());
-
-// Called by Java when TTS init completes (solves timing issue)
-window._onAndroidTTSReady = function() {
-  androidReady = true;
-  console.log('[TTS] Android TTS bridge ready');
-};
-window._onAndroidTTSStart = function(id) {
-  var c = _ttsCb[id]; if (c && c.start) c.start();
-};
-window._onAndroidTTSDone = function(id) {
-  var c = _ttsCb[id]; if (c && c.done) c.done(); delete _ttsCb[id];
-};
-window._onAndroidTTSFail = function(id) {
-  var c = _ttsCb[id]; if (c && c.fail) c.fail(); delete _ttsCb[id];
-};
-
-function speak(text, opts) {
-  opts = opts || {};
-  stopAudio();
-  var id = 't' + (++_ttsId);
-  var btn = opts.btn || null;
-  if (btn) btn.classList.add('playing');
-  var cleanup = function() { if (btn) btn.classList.remove('playing'); };
-
-  // Small delay to ensure previous audio is fully stopped
-  setTimeout(function() {
-    // Re-check bridge each call (may become ready after page load)
-    androidReady = !!(window.AndroidTTS && window.AndroidTTS.isReady && window.AndroidTTS.isReady());
-
-    if (androidReady) {
-      _ttsCb[id] = {
-        start: function() {},
-        done: cleanup,
-        fail: function() { _webSpeak(text, cleanup); }
-      };
-      try {
-        window.AndroidTTS.speak(text, id);
-        return;
-      } catch(e) {
-        console.warn('[TTS] Android speak failed, falling back:', e);
-      }
-    }
-    _webSpeak(text, cleanup);
-  }, 50);
+  document.querySelectorAll('.playing').forEach(el => el.classList.remove('playing'));
 }
 
 function stopAudio() {
+  ++_ttsId;
+  if (_speakTimer) {
+    clearTimeout(_speakTimer);
+    _speakTimer = null;
+  }
   if (window.currentAudio) {
-    try { window.currentAudio.pause(); } catch(e) {}
+    try {
+      window.currentAudio.onended = null;
+      window.currentAudio.onerror = null;
+      window.currentAudio.pause();
+    } catch (e) {}
     window.currentAudio = null;
   }
   _ttsPlaying = false;
   _ttsQueue = [];
-  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (window.speechSynthesis) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  const cleanupFn = _activeCleanup;
+  _activeCleanup = null;
+  _clearPlayingClasses();
+  if (cleanupFn) {
+    try { cleanupFn(); } catch (e) {}
+  }
 }
 
-function _webSpeak(text, onEnd) {
-  // Google TTS (gtx client) for French pronunciation
-  // Edge TTS requires HTTP headers browser WebSocket can't send
-  _googleTTSSpeak(text, onEnd);
-}
-
-// Google Translate TTS (gtx client - best available free quality)
-var _ttsQueue = [];
-var _ttsPlaying = false;
+let _ttsQueue = [];
+let _ttsPlaying = false;
 
 function _ttsRate() {
-  var el = $('voiceRate');
-  var rate = el && el.value ? parseFloat(el.value) : NaN;
-  if (!(rate >= 0.5 && rate <= 1.2)) rate = 1.0;
-  return rate;
+  const saved = parseFloat(getSettings().ttsRate);
+  if (Number.isFinite(saved) && saved >= 0.5 && saved <= 1.2) return clampRate(saved);
+  const el = $('voiceRate');
+  const rate = el && el.value ? parseFloat(el.value) : NaN;
+  if (Number.isFinite(rate) && rate >= 0.5 && rate <= 1.2) return clampRate(rate);
+  return 1.0;
 }
 
-function _googleTTSSpeak(text, onEnd) {
-  if (!text) { if (onEnd) onEnd(); return; }
+function syncPlaybackRateUI(rateInput) {
+  const rate = clampRate(rateInput);
+  const label = formatRate(rate);
+  const slowBtn = $('audioSlowBtn');
+  if (slowBtn) {
+    slowBtn.textContent = label;
+    slowBtn.classList.toggle('is-custom-speed', Math.abs(rate - 1.0) > 0.02);
+    slowBtn.title = `Playback speed ${label} — click to cycle (1.0× → 0.7× → 0.85× → 1.15×)`;
+    slowBtn.setAttribute('aria-label', `Playback speed ${label}`);
+  }
+  const slider = $('voiceRate');
+  if (slider) slider.value = String(rate);
+  const rateVal = $('rateVal');
+  if (rateVal) rateVal.textContent = label;
+  const select = $('settingTTSRate');
+  if (select) {
+    select.querySelectorAll('option[data-custom="1"]').forEach(o => o.remove());
+    const match = Array.from(select.options).find(opt => Math.abs(parseFloat(opt.value) - rate) < 0.01);
+    if (match) {
+      select.value = match.value;
+    } else {
+      const customOpt = document.createElement('option');
+      customOpt.value = String(rate);
+      customOpt.dataset.custom = '1';
+      customOpt.textContent = `Custom (${label})`;
+      select.appendChild(customOpt);
+      select.value = customOpt.value;
+    }
+  }
+  if (window.currentAudio) {
+    try {
+      window.currentAudio.defaultPlaybackRate = rate;
+      window.currentAudio.playbackRate = rate;
+    } catch (e) {}
+  }
+}
 
-  if (_ttsPlaying) {
-    _ttsQueue.push({ text: text, onEnd: onEnd });
+function setPlaybackRate(rateInput, { preview = false } = {}) {
+  const rate = clampRate(rateInput);
+  const s = getSettings();
+  s.ttsRate = rate;
+  saveSettings(s);
+  syncPlaybackRateUI(rate);
+  if (preview) {
+    if (window.currentAudio && !window.currentAudio.paused) {
+      showToast(`Speed: ${formatRate(rate)}`);
+    } else {
+      speakWord(null, rate, $('audioSlowBtn'));
+      showToast(`Speed: ${formatRate(rate)}`);
+    }
+  }
+}
+
+function speak(text, opts = {}) {
+  if (!text) return;
+  const btn = opts.btn || null;
+  const rateOverride = opts.rate != null ? clampRate(opts.rate) : null;
+  const onDone = opts.onEnd || null;
+
+  // Clicking the same active audio button again stops playback cleanly
+  if (btn && btn === _activeAudioBtn && (_ttsPlaying || _speakTimer) && !opts.forceRestart) {
+    stopAudio();
     return;
   }
 
+  stopAudio();
+  const token = _ttsId;
+  const id = 't' + token;
+  const effectiveRate = rateOverride != null ? rateOverride : _ttsRate();
+  _activeAudioBtn = btn;
+  if (btn) btn.classList.add('playing');
+
+  const cleanup = () => {
+    if (token !== _ttsId) return;
+    _activeCleanup = null;
+    if (_activeAudioBtn === btn) {
+      if (btn) btn.classList.remove('playing');
+      _activeAudioBtn = null;
+    } else if (btn) {
+      btn.classList.remove('playing');
+    }
+    if (onDone) onDone();
+  };
+  _activeCleanup = onDone ? () => onDone() : null;
+
+  androidReady = !!(window.AndroidTTS && window.AndroidTTS.isReady && window.AndroidTTS.isReady());
+  if (androidReady && Math.abs(effectiveRate - 1.0) < 0.03) {
+    _ttsCb[id] = {
+      start() {},
+      done: cleanup,
+      fail() {
+        if (token === _ttsId) _googleTTSSpeak(text, cleanup, effectiveRate, token);
+      },
+    };
+    try {
+      window.AndroidTTS.speak(text, id);
+      return;
+    } catch (e) {}
+  }
+  _googleTTSSpeak(text, cleanup, effectiveRate, token);
+}
+
+function _googleTTSSpeak(text, onEnd, rateOverride = null, token = _ttsId) {
+  if (!text || token !== _ttsId) { if (onEnd) onEnd(); return; }
+  if (_ttsPlaying) {
+    _ttsQueue.push({ text, onEnd, rateOverride, token });
+    return;
+  }
   _ttsPlaying = true;
-  var url = audioMap[text] || ('https://translate.google.com/translate_tts?ie=UTF-8&q=' +
-    encodeURIComponent(text) + '&tl=fr&client=gtx');
+  const localSrc = lookupAudioFile(text);
+  const url = localSrc || ('https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=fr&client=gtx');
+  const rate = Math.max(0.5, Math.min(1.5, Number(rateOverride != null ? rateOverride : _ttsRate()) || 1.0));
 
   if (window.currentAudio) {
-    try { window.currentAudio.pause(); } catch(e) {}
+    try {
+      window.currentAudio.onended = null;
+      window.currentAudio.onerror = null;
+      window.currentAudio.pause();
+    } catch (e) {}
   }
 
-  var audio = new Audio();
+  const audio = new Audio();
   audio.referrerPolicy = 'no-referrer';
+  audio.preservesPitch = true;
+  audio.mozPreservesPitch = true;
+  audio.webkitPreservesPitch = true;
+  audio.defaultPlaybackRate = rate;
+  audio.playbackRate = rate;
+  const enforceRate = () => {
+    try {
+      audio.defaultPlaybackRate = rate;
+      audio.playbackRate = rate;
+    } catch (e) {}
+  };
+  audio.addEventListener('loadedmetadata', enforceRate, { once: true });
+  audio.addEventListener('play', enforceRate, { once: true });
   audio.src = url;
+  enforceRate();
   window.currentAudio = audio;
 
-  try {
-    var rate = _ttsRate();
-    if (Math.abs(rate - 1.0) > 0.05) audio.playbackRate = rate;
-  } catch(e) {}
-
-  audio.onended = function() {
+  audio.onended = () => {
+    if (token !== _ttsId) return;
     window.currentAudio = null;
     _ttsPlaying = false;
     _drainTTSQueue();
     if (onEnd) onEnd();
   };
-  var fallback = function() {
+  const fallback = () => {
+    if (token !== _ttsId) return;
     window.currentAudio = null;
     _ttsPlaying = false;
     _drainTTSQueue();
-    showToast('Using device voice (online audio unavailable)', 'warn');
-    _ttsFallbackWebSpeech(text, onEnd);
+    _ttsFallbackWebSpeech(text, onEnd, rate, token);
   };
   audio.onerror = fallback;
-
-  var p = audio.play();
+  const p = audio.play();
   if (p) p.catch(fallback);
 }
 
 function _drainTTSQueue() {
-  if (_ttsQueue.length === 0) return;
-  var next = _ttsQueue.shift();
-  _googleTTSSpeak(next.text, next.onEnd);
+  if (!_ttsQueue.length) return;
+  const next = _ttsQueue.shift();
+  if (next.token === _ttsId) _googleTTSSpeak(next.text, next.onEnd, next.rateOverride, next.token);
 }
 
-function _ttsFallbackWebSpeech(text, onEnd) {
-  // Web Speech API as last resort
-  if (!('speechSynthesis' in window)) { if (onEnd) onEnd(); return; }
+function _ttsFallbackWebSpeech(text, onEnd, rateOverride = null, token = _ttsId) {
+  if (!('speechSynthesis' in window) || token !== _ttsId) { if (onEnd) onEnd(); return; }
   window.speechSynthesis.cancel();
-  var utt = new SpeechSynthesisUtterance(text);
+  const utt = new SpeechSynthesisUtterance(text);
   utt.lang = 'fr-FR';
-  try { utt.rate = _ttsRate(); } catch(e) { utt.rate = 1.0; }
+  try { utt.rate = rateOverride != null ? clampRate(rateOverride) : _ttsRate(); } catch (e) { utt.rate = 1.0; }
   utt.pitch = 1.0;
-  if (window._bestFrVoice) utt.voice = window._bestFrVoice;
-  else if (window._frVoice) utt.voice = window._frVoice;
-  utt.onend = function() { if (onEnd) onEnd(); };
-  utt.onerror = function() { if (onEnd) onEnd(); };
+  if (window._frVoice) utt.voice = window._frVoice;
+  else if (window._bestFrVoice) utt.voice = window._bestFrVoice;
+  utt.onend = () => { if (token === _ttsId && onEnd) onEnd(); };
+  utt.onerror = () => { if (token === _ttsId && onEnd) onEnd(); };
   window.speechSynthesis.speak(utt);
 }
 
-function speakWord(text) {
-  var t = text || (filteredVocab[currentIdx] ? filteredVocab[currentIdx].word : '');
-  var btn = $('audioBtn');
-  if (btn) btn.classList.add('playing');
-  speak(t, { btn: btn });
+function speakWord(text, rateOverride = null, btnEl = null) {
+  const t = text || (filteredVocab[currentIdx] ? filteredVocab[currentIdx].word : '');
+  const targetBtn = btnEl || (!text ? $('audioBtn') : null);
+  speak(t, { btn: targetBtn, rate: rateOverride, forceRestart: rateOverride != null && btnEl === $('audioSlowBtn') });
 }
 
-// === VOICE SETTINGS ===
+function speakEnglish(text, btnEl = null) {
+  if (!text || !('speechSynthesis' in window)) return;
+  if (btnEl && btnEl === _activeAudioBtn && _ttsPlaying) {
+    stopAudio();
+    return;
+  }
+  stopAudio();
+  const token = _ttsId;
+  _ttsPlaying = true;
+  _activeAudioBtn = btnEl;
+  if (btnEl) btnEl.classList.add('playing');
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = 'en-US';
+  utt.rate = _ttsRate();
+  const finish = () => {
+    if (token !== _ttsId) return;
+    _ttsPlaying = false;
+    if (_activeAudioBtn === btnEl && btnEl) {
+      btnEl.classList.remove('playing');
+      _activeAudioBtn = null;
+    }
+  };
+  utt.onend = finish;
+  utt.onerror = finish;
+  window.speechSynthesis.speak(utt);
+}
+
+// === VOICE SELECTION ===
 let voicesLoaded = false;
 function initVoices() {
-  if (voicesLoaded) return;
-  if (typeof speechSynthesis === 'undefined') { voicesLoaded = true; return; }
+  if (voicesLoaded || typeof speechSynthesis === 'undefined') { voicesLoaded = true; return; }
   const voices = speechSynthesis.getVoices();
   const select = $('voiceSelect');
   if (!select) { voicesLoaded = true; return; }
   select.innerHTML = '';
-  const frVoices = voices.filter(v => v.lang.startsWith('fr'));
-
-  // Find the best French voice
+  const frVoices = voices.filter(v => v.lang.toLowerCase().startsWith('fr'));
   window._bestFrVoice = findBestFrenchVoice(voices);
-
+  const savedVoiceName = getSettings().voiceName || '';
   if (frVoices.length) {
+    const savedMatch = savedVoiceName ? frVoices.find(v => v.name === savedVoiceName) : null;
+    const initialVoice = savedMatch || window._bestFrVoice || frVoices[0];
+    window._frVoice = initialVoice;
     frVoices.forEach((v, i) => {
       const opt = document.createElement('option');
       opt.value = i;
-      opt.textContent = `${v.name} (${v.lang})`;
-      // Mark the best voice
-      if (window._bestFrVoice && v.name === window._bestFrVoice.name) {
-        opt.textContent += ' ★';
-        opt.selected = true;
-      }
+      opt.textContent = `${v.name} (${v.lang})` + (window._bestFrVoice && v.name === window._bestFrVoice.name ? ' *' : '');
+      if (v === initialVoice) opt.selected = true;
       select.appendChild(opt);
     });
-    if (!window._frVoice) {
-      window._frVoice = window._bestFrVoice || frVoices[0];
-    }
     select.onchange = () => {
-      window._frVoice = frVoices[parseInt(select.value)];
+      const picked = frVoices[parseInt(select.value, 10)];
+      if (picked) {
+        window._frVoice = picked;
+        const s = getSettings();
+        s.voiceName = picked.name;
+        saveSettings(s);
+      }
     };
   } else {
     const opt = document.createElement('option');
-    opt.textContent = 'Default (no French voice found)';
+    opt.textContent = 'Offline MP3 audio active (no system French voice)';
     select.appendChild(opt);
   }
   voicesLoaded = true;
+}
 
-  // Log available French voices for debugging
-  console.log('[TTS] Available French voices:', frVoices.map(v => v.name + ' (' + v.lang + ')'));
-  console.log('[TTS] Best voice:', window._bestFrVoice ? window._bestFrVoice.name : 'None');
-}
-function ensureVoices() {
-  if (typeof speechSynthesis === 'undefined') return;
-  initVoices();
-  // Some engines (Chromium) populate voices asynchronously — always re-run
-  // when voices actually arrive, not just once.
-  speechSynthesis.onvoiceschanged = function() {
-    voicesLoaded = false;
-    initVoices();
-  };
-}
 if (typeof speechSynthesis !== 'undefined') {
-  ensureVoices();
+  initVoices();
+  speechSynthesis.onvoiceschanged = () => { voicesLoaded = false; initVoices(); };
 }
 
-if ($('voiceRate')) {
-  $('voiceRate').oninput = () => {
-    $('rateVal').textContent = $('voiceRate').value;
-  };
-}
-if ($('voiceToggle')) {
-  $('voiceToggle').onclick = () => {
-    const panel = $('voicePanel');
-    panel.classList.toggle('open');
-    $('voiceArrow').textContent = panel.classList.contains('open') ? '▼' : '▶';
-  };
+// === CATEGORIES & ATELIER RENDERING ===
+function updateCatArrows() {
+  const bar = $('categoriesBar');
+  const left = $('catScrollLeft');
+  const right = $('catScrollRight');
+  if (!bar || !left || !right) return;
+  left.disabled = bar.scrollLeft <= 2;
+  right.disabled = bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 2;
 }
 
-// === NAVIGATION ===
-if ($('btnPrev')) {
-  $('btnPrev').onclick = () => {
-    if (currentIdx > 0) {
-      currentIdx--;
-      renderWord();
+function scrollCategories(dir) {
+  const bar = $('categoriesBar');
+  if (bar) {
+    bar.scrollBy({ left: dir * 220, behavior: 'smooth' });
+    setTimeout(updateCatArrows, 280);
+  }
+}
+
+function selectCategory(cat) {
+  stopAudio();
+  currentCategory = cat;
+  const bar = $('categoriesBar');
+  if (bar) {
+    bar.querySelectorAll('.pill').forEach(p => {
+      p.classList.toggle('active', p.dataset.cat === cat);
+    });
+    const activePill = bar.querySelector('.pill.active');
+    if (activePill) activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }
+  filterWords();
+  currentIdx = 0;
+  renderWord(0);
+  setTimeout(updateCatArrows, 280);
+}
+
+function renderCategories() {
+  const cats = ['All', ...new Set(VOCABULARY.map(v => v.category))];
+  const bar = $('categoriesBar');
+  if (!bar) return;
+  const frag = document.createDocumentFragment();
+  cats.forEach(c => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'pill' + (c === currentCategory ? ' active' : '');
+    btn.dataset.cat = c;
+    btn.innerHTML = `${getCategorySVG(c)}<span>${sanitizeHTML(c)}</span>`;
+    btn.onclick = () => selectCategory(c);
+    frag.appendChild(btn);
+  });
+  bar.innerHTML = '';
+  bar.appendChild(frag);
+  requestAnimationFrame(updateCatArrows);
+}
+
+function renderTopicsGrid() {
+  const grid = $('topicsGrid');
+  if (!grid) return;
+  const counts = {};
+  VOCABULARY.forEach(v => { counts[v.category] = (counts[v.category] || 0) + 1; });
+  const cats = ['All', ...Object.keys(counts)];
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  cats.forEach(c => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'topic-chip' + (c === currentCategory ? ' active' : '');
+    const count = c === 'All' ? VOCABULARY.length : counts[c];
+    btn.innerHTML = `${getCategorySVG(c)}<span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sanitizeHTML(c)}</span><span class="tabular" style="font-family:var(--font-mono);font-size:11px;opacity:.7">${count}</span>`;
+    btn.onclick = () => {
+      selectCategory(c);
+      closeOverlay('topicsOverlay');
+    };
+    frag.appendChild(btn);
+  });
+  grid.appendChild(frag);
+}
+
+function filterWords() {
+  filteredVocab = currentCategory === 'All'
+    ? [...VOCABULARY]
+    : VOCABULARY.filter(v => v.category === currentCategory);
+  if ($('activeCatTag')) $('activeCatTag').textContent = currentCategory === 'All' ? 'All Topics' : currentCategory;
+  if ($('wordCounter')) $('wordCounter').textContent = `Word ${filteredVocab.length ? currentIdx + 1 : 0} of ${filteredVocab.length}`;
+}
+
+function getWordSRSBadge(word) {
+  const s = srsData[word];
+  if (!s || s.reviewCount === 0) return { label: 'New', cls: 'tag' };
+  if (s.mastered) return { label: 'Mastered', cls: 'tag tag-ok' };
+  return { label: `Review ${s.interval}d`, cls: 'tag tag-verdigris' };
+}
+
+function renderWord(dirImpulse = 0) {
+  if (!filteredVocab.length) return;
+  const w = filteredVocab[currentIdx];
+  recordWordStudied(w.word);
+
+  const catBadge = $('catBadge');
+  if (catBadge) catBadge.innerHTML = `${getCategorySVG(w.category)}<span>${sanitizeHTML(w.category)}</span>`;
+  if ($('cefrBadge')) $('cefrBadge').textContent = w.cefr || 'A1';
+  const srsInfo = getWordSRSBadge(w.word);
+  if ($('srsBadge')) {
+    $('srsBadge').className = srsInfo.cls;
+    $('srsBadge').textContent = srsInfo.label;
+  }
+
+  $('wordMain').textContent = w.word;
+  $('wordIpa').textContent = w.ipa || '';
+  $('wordMeaning').textContent = w.meaning || '';
+
+  if (w.note) {
+    $('wordNote').style.display = '';
+    $('wordNote').textContent = w.note;
+  } else {
+    $('wordNote').style.display = 'none';
+  }
+
+  // Coroq procedural poster artwork always renders instantly + Unsplash progressive cross-fade
+  const imgEl = $('wordImage');
+  imgEl.dataset.wordImg = w.word;
+  imgEl.innerHTML = renderWordPosterSVG(w);
+  const imgUrl = getWordImage(w);
+  if (imgUrl) {
+    const img = document.createElement('img');
+    img.className = 'word-photo loaded';
+    img.src = imgUrl;
+    img.alt = w.word;
+    img.loading = 'lazy';
+    img.onerror = () => img.remove();
+    imgEl.appendChild(img);
+  }
+
+  // Bilingual Examples
+  const exList = $('examplesList');
+  if (w.examples && w.examples.length) {
+    $('examplesSection').style.display = '';
+    exList.innerHTML = '';
+    w.examples.forEach((ex, i) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'example-item';
+      const en = Array.isArray(w.examples_en) && w.examples_en[i] ? w.examples_en[i] : '';
+      btn.innerHTML = `<span class="example-play-icon">${UI_ICONS.play}</span><span class="example-texts"><span class="example-fr"></span>${en ? '<span class="example-en"></span>' : ''}</span>`;
+      btn.querySelector('.example-fr').textContent = ex;
+      if (en) btn.querySelector('.example-en').textContent = en;
+      btn.onclick = () => {
+        speak(ex, { btn });
+      };
+      exList.appendChild(btn);
+    });
+  } else {
+    $('examplesSection').style.display = 'none';
+  }
+
+  // Progress & Spirit Level Meniscus
+  const ratio = (currentIdx + 1) / filteredVocab.length;
+  $('mainProgress').style.width = (ratio * 100).toFixed(2) + '%';
+  $('wordCounter').textContent = `Word ${currentIdx + 1} of ${filteredVocab.length}`;
+  updateDockSpirit(ratio, dirImpulse);
+
+  $('btnPrev').disabled = currentIdx === 0;
+  $('btnNext').disabled = currentIdx >= filteredVocab.length - 1;
+
+  // Directional entrance animation
+  const card = $('wordCard');
+  card.classList.remove('animating-left', 'animating-right');
+  void card.offsetWidth;
+  if (dirImpulse > 0) card.classList.add('animating-left');
+  else if (dirImpulse < 0) card.classList.add('animating-right');
+
+  updateStats();
+}
+
+function goPrevWord() {
+  if (currentIdx > 0) {
+    stopAudio();
+    currentIdx--;
+    renderWord(-0.9);
+  }
+}
+function goNextWord() {
+  if (currentIdx < filteredVocab.length - 1) {
+    stopAudio();
+    currentIdx++;
+    renderWord(0.9);
+  }
+}
+
+// === OVERLAY MANAGEMENT (Unified Escape, inert, focus restore) ===
+const OVERLAY_IDS = [
+  'topicsOverlay', 'addOverlay', 'quizOverlay', 'wbOverlay',
+  'flashcardOverlay', 'courseOverlay', 'dashOverlay', 'analyticsOverlay', 'settingsOverlay',
+];
+const DOCK_KEY_MAP = {
+  dashboard: 'dashboard',
+  course: 'course',
+  flashcards: 'study',
+  board: 'board',
+  quiz: 'quiz',
+};
+let _focusReturnMap = new Map();
+
+function syncWorkspaceNav(key) {
+  const navKey = key || 'atelier';
+  setNavActive(navKey);
+  document.querySelectorAll('[data-dock-action]').forEach(btn => {
+    const mapped = DOCK_KEY_MAP[btn.dataset.dockAction];
+    if (mapped === navKey) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+}
+
+function closeAllOverlays() {
+  closeMobileNav();
+  toggleDockPopover(false);
+  stopAudio();
+  OVERLAY_IDS.forEach(oid => {
+    const el = $(oid);
+    if (el && el.classList.contains('active')) {
+      el.classList.remove('active');
+      if (oid === 'quizOverlay') {
+        if (_quizTimer) { clearInterval(_quizTimer); _quizTimer = null; }
+        quizState = null;
+      }
+      _focusReturnMap.delete(oid);
     }
-  };
+  });
+  document.body.classList.remove('overlay-open');
+  const mainEl = $('main');
+  if (mainEl) mainEl.inert = false;
+  syncWorkspaceNav('atelier');
 }
-if ($('btnNext')) {
-  $('btnNext').onclick = () => {
-    if (currentIdx < filteredVocab.length - 1) {
-      currentIdx++;
-      renderWord();
+
+function openOverlay(id, navKey) {
+  // Close mobile menu, dock popover, stale audio, and any other open overlay
+  closeMobileNav();
+  toggleDockPopover(false);
+  stopAudio();
+  OVERLAY_IDS.forEach(oid => {
+    if (oid === id) return;
+    const other = $(oid);
+    if (other && other.classList.contains('active')) {
+      other.classList.remove('active');
+      if (oid === 'quizOverlay') {
+        if (_quizTimer) { clearInterval(_quizTimer); _quizTimer = null; }
+        quizState = null;
+      }
+      _focusReturnMap.delete(oid);
     }
-  };
+  });
+  const el = $(id);
+  if (!el) return;
+  _focusReturnMap.set(id, document.activeElement);
+  el.classList.add('active');
+  document.body.classList.add('overlay-open');
+  const mainEl = $('main');
+  if (mainEl) mainEl.inert = true;
+  if (navKey) syncWorkspaceNav(navKey);
+  const firstFocus = el.querySelector('input, button, select, [tabindex="0"]');
+  if (firstFocus && typeof firstFocus.focus === 'function') {
+    setTimeout(() => firstFocus.focus({ preventScroll: true }), 40);
+  }
 }
-if ($('audioBtn')) $('audioBtn').onclick = function() { speakWord(filteredVocab[currentIdx] ? filteredVocab[currentIdx].word : ''); };
-if ($('btnQuiz')) $('btnQuiz').onclick = openQuiz;
-if ($('btnFlashcards')) $('btnFlashcards').onclick = openFlashcards;
-if ($('btnWordBoard')) $('btnWordBoard').onclick = openWordBoard;
-if ($('btnDash')) $('btnDash').onclick = openDashboard;
-if ($('btnCourse')) $('btnCourse').onclick = openCourse;
-if ($('btnAddWord')) $('btnAddWord').onclick = openAddOverlay;
 
+function closeOverlay(id) {
+  const el = $(id);
+  if (!el) return;
+  el.classList.remove('active');
+  stopAudio();
+  if (id === 'quizOverlay') {
+    if (_quizTimer) { clearInterval(_quizTimer); _quizTimer = null; }
+    quizState = null;
+  }
+  const anyOpen = OVERLAY_IDS.some(oid => $(oid) && $(oid).classList.contains('active'));
+  if (!anyOpen) {
+    document.body.classList.remove('overlay-open');
+    const mainEl = $('main');
+    if (mainEl) mainEl.inert = false;
+    syncWorkspaceNav('atelier');
+  }
+  const prev = _focusReturnMap.get(id);
+  _focusReturnMap.delete(id);
+  if (prev && typeof prev.focus === 'function') {
+    try { prev.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
 
-// Hamburger menu toggle
+function closeTopOverlay() {
+  const pop = $('dockPopover');
+  if (pop && pop.classList.contains('open')) { toggleDockPopover(false); return true; }
+  const dd = $('hamburgerDropdown');
+  if (dd && dd.classList.contains('show')) { closeMobileNav(); return true; }
+  for (let i = OVERLAY_IDS.length - 1; i >= 0; i--) {
+    const id = OVERLAY_IDS[i];
+    if ($(id) && $(id).classList.contains('active')) {
+      closeOverlay(id);
+      return true;
+    }
+  }
+  return false;
+}
+
+// === MOBILE NAV & DOCK POPOVER ===
 function toggleHamburger() {
-  var btn = document.getElementById('hamburgerBtn');
-  var dd = document.getElementById('hamburgerDropdown');
-  btn.classList.toggle('open');
-  dd.classList.toggle('show');
+  const btn = $('hamburgerBtn');
+  const dd = $('hamburgerDropdown');
+  const bd = $('navSheetBackdrop');
+  if (!btn || !dd) return;
+  const open = !dd.classList.contains('show');
+  btn.classList.toggle('open', open);
+  btn.setAttribute('aria-expanded', String(open));
+  dd.classList.toggle('show', open);
+  if (bd) bd.classList.toggle('show', open);
 }
-// Close hamburger when clicking outside
-document.addEventListener('click', function(e) {
-  var btn = document.getElementById('hamburgerBtn');
-  var dd = document.getElementById('hamburgerDropdown');
-  if (btn && dd && !btn.contains(e.target) && !dd.contains(e.target)) {
-    btn.classList.remove('open');
-    dd.classList.remove('show');
-  }
-});
-
-// Image fallback: hide on error
-function imgFallback(el) {
-  el.onerror = null;
-  el.style.display = 'none';
+function closeMobileNav() {
+  const btn = $('hamburgerBtn');
+  const dd = $('hamburgerDropdown');
+  const bd = $('navSheetBackdrop');
+  if (btn) { btn.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); }
+  if (dd) dd.classList.remove('show');
+  if (bd) bd.classList.remove('show');
 }
 
-// === KEYBOARD SHORTCUTS ===
-document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-  switch (e.key) {
-    case 'ArrowLeft':
-      e.preventDefault();
-      if (currentIdx > 0) { currentIdx--; renderWord(); }
-      break;
-    case 'ArrowRight':
-      e.preventDefault();
-      if (currentIdx < filteredVocab.length - 1) { currentIdx++; renderWord(); }
-      break;
-    case ' ':
-      e.preventDefault();
-      speakWord();
-      break;
-    case 'f':
-    case 'F':
-      openFlashcards();
-      break;
-    case 'q':
-    case 'Q':
-      openQuiz();
-      break;
-    case 'a':
-    case 'A':
-      if (!$('addOverlay').classList.contains('active')) {
-        openAddOverlay();
-      }
-      break;
-    case 'Escape':
-      if ($('addOverlay').classList.contains('active')) {
-        closeAddOverlay();
-      }
-      break;
-  }
-});
+function toggleDockPopover(force) {
+  const pop = $('dockPopover');
+  const btn = $('dockStudioBtn');
+  if (!pop || !btn) return;
+  const next = typeof force === 'boolean' ? force : !pop.classList.contains('open');
+  pop.classList.toggle('open', next);
+  btn.setAttribute('aria-expanded', String(next));
+  btn.setAttribute('aria-pressed', String(next));
+}
 
-// === QUIZ ===
+// === QUIZ (6 Modes + Accent Bar + Keyboard 1-4 + Speaking) ===
 let quizState = null;
+let _quizTimer = null;
 
 function openQuiz() {
-  $('quizOverlay').classList.add('active');
-  document.body.classList.add('overlay-open');
-  show($('quizStart')); hide($('quizActive')); hide($('quizEnd'));
-  trapFocus($('quizOverlay'));
+  openOverlay('quizOverlay', 'quiz');
+  $('quizStart').style.display = '';
+  $('quizActive').style.display = 'none';
+  $('quizEnd').style.display = 'none';
 }
-
-function closeQuiz() {
-  $('quizOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
-  quizState = null;
-  releaseFocus($('quizOverlay'));
-}
-
-if ($('quizClose')) $('quizClose').onclick = closeQuiz;
-
-document.querySelectorAll('.quiz-type-card').forEach(card => {
-  card.onclick = () => startQuiz(card.dataset.type);
-});
 
 function startQuiz(type) {
-  const shuffled = shuffle([...VOCABULARY]).slice(0, 10);
+  if (_quizTimer) { clearInterval(_quizTimer); _quizTimer = null; }
+  const count = type === 'timed' ? 20 : 10;
+  const shuffled = shuffle([...VOCABULARY]).slice(0, count);
   quizState = {
     type,
     words: shuffled,
@@ -964,240 +944,282 @@ function startQuiz(type) {
     streak: 0,
     maxStreak: 0,
     answered: false,
-    results: []
+    results: [],
+    timeLeft: type === 'timed' ? 60 : null,
   };
-  hide($('quizStart')); show($('quizActive')); hide($('quizEnd'));
+  $('quizStart').style.display = 'none';
+  $('quizActive').style.display = '';
+  $('quizEnd').style.display = 'none';
+
+  if (type === 'timed') {
+    $('qTimer').textContent = '60s';
+    _quizTimer = setInterval(() => {
+      if (!quizState) { clearInterval(_quizTimer); _quizTimer = null; return; }
+      quizState.timeLeft--;
+      $('qTimer').textContent = `${Math.max(0, quizState.timeLeft)}s`;
+      if (quizState.timeLeft <= 0) {
+        clearInterval(_quizTimer);
+        _quizTimer = null;
+        endQuiz();
+      }
+    }, 1000);
+  } else {
+    $('qTimer').textContent = '';
+  }
+
   prefetchImagesForWords(shuffled).then(() => renderQuizQuestion());
 }
 
 function renderQuizQuestion() {
   const q = quizState;
+  if (!q) return;
   if (q.idx >= q.words.length) { endQuiz(); return; }
   const w = q.words[q.idx];
   q.answered = false;
-  $('qCount').textContent = q.idx + 1 + ' of ' + q.words.length;
-  $('qScore').textContent = 'Score: ' + q.score + '/' + q.words.length;
-  $('qStreak').textContent = q.streak > 1 ? '🔥 ' + q.streak : '';
+
+  const existingNext = $('quizNextBtn');
+  if (existingNext) existingNext.remove();
+
+  $('qCount').textContent = `${q.idx + 1} / ${q.words.length}`;
+  $('qScore').textContent = `Score ${q.score}/${q.words.length}`;
+  $('qStreak').textContent = q.streak > 1 ? `Streak ${q.streak}` : '';
   $('qProgress').style.width = ((q.idx / q.words.length) * 100) + '%';
   $('qFeedback').textContent = '';
   $('qFeedback').className = 'quiz-feedback';
-  showBlock($('qHint'));
+  $('qHint').style.display = '';
 
-  function quizImgHTML(w) {
-    var imgUrl = getWordImage(w);
-    if (!imgUrl) return '';
-    var wrap = document.createElement('div');
-    wrap.className = 'quiz-prompt-img';
-    wrap.dataset.word = w.word;
-    var img = document.createElement('img');
-    img.src = imgUrl;
-    img.alt = w.word;
-    img.loading = 'lazy';
-    img.onerror = function() { imgFallback(this); };
-    wrap.appendChild(img);
-    return wrap.outerHTML;
-  }
-
-  function quizPlayBtn(text, label, isEnglish) {
-    var btn = document.createElement('button');
-    btn.className = 'quiz-play-btn';
-    btn.textContent = label;
-    btn.dataset.speak = text;
-    btn.dataset.english = isEnglish ? '1' : '0';
-    btn.onclick = function() {
-      if (this.dataset.english === '1') speakEnglish(this.dataset.speak);
-      else speakWord(this.dataset.speak);
-    };
-    return btn.outerHTML;
-  }
+  const promptEl = $('qPrompt');
+  const inputArea = $('qInputArea');
+  promptEl.innerHTML = '';
+  inputArea.innerHTML = '';
 
   if (q.type === 'listen') {
-    $('qPrompt').innerHTML = '';
-    var lbl = document.createElement('div');
+    q.currentDir = 'listen';
+    const lbl = document.createElement('div');
     lbl.className = 'label';
     lbl.textContent = 'Listen & Type';
-    $('qPrompt').appendChild(lbl);
-    if (getWordImage(w)) $('qPrompt').insertAdjacentHTML('beforeend', quizImgHTML(w));
-    $('qPrompt').insertAdjacentHTML('beforeend', quizPlayBtn(w.word, '🎧', false));
-    var ipa = document.createElement('div');
+    promptEl.appendChild(lbl);
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'quiz-play-btn';
+    play.innerHTML = UI_ICONS.headphones;
+    play.setAttribute('aria-label', 'Play audio');
+    play.onclick = () => speakWord(w.word, null, play);
+    promptEl.appendChild(play);
+    const ipa = document.createElement('div');
     ipa.className = 'ipa';
-    ipa.style.marginTop = '12px';
-    ipa.textContent = w.ipa;
-    $('qPrompt').appendChild(ipa);
-    var mean = document.createElement('div');
-    mean.style.cssText = 'font-size:0.8rem;color:var(--gray-400);margin-top:4px';
+    ipa.style.marginTop = '10px';
+    ipa.textContent = w.ipa || '';
+    promptEl.appendChild(ipa);
+    const mean = document.createElement('div');
+    mean.style.cssText = 'font-size:13.5px;color:var(--color-vapor-2);margin-top:4px';
     mean.textContent = w.meaning;
-    $('qPrompt').appendChild(mean);
+    promptEl.appendChild(mean);
 
-    $('qInputArea').innerHTML = '';
-    var wrap = document.createElement('div');
+    const wrap = document.createElement('div');
     wrap.className = 'quiz-input-wrap';
-    var inp = document.createElement('input');
+    const inp = document.createElement('input');
     inp.type = 'text';
     inp.className = 'quiz-input';
     inp.id = 'quizInput';
     inp.placeholder = 'Type the French word...';
     inp.autocomplete = 'off';
-    inp.autocapitalize = 'off';
-    inp.autocorrect = 'off';
     inp.spellcheck = false;
     wrap.appendChild(inp);
-    var sub = document.createElement('button');
+    const sub = document.createElement('button');
+    sub.type = 'button';
     sub.className = 'quiz-submit';
     sub.textContent = 'Check';
     sub.onclick = checkListenAnswer;
     wrap.appendChild(sub);
-    $('qInputArea').appendChild(wrap);
-    inp.addEventListener('keydown', function(e) { if (e.key === 'Enter') checkListenAnswer(); });
-    setTimeout(function() { inp.focus(); }, 100);
+    inputArea.appendChild(wrap);
 
-  } else if (q.type === 'fr2en') {
-    $('qPrompt').innerHTML = '';
-    var lbl2 = document.createElement('div');
-    lbl2.className = 'label';
-    lbl2.textContent = getCategoryIcon(w.category) + ' Translate to English';
-    $('qPrompt').appendChild(lbl2);
-    if (getWordImage(w)) $('qPrompt').insertAdjacentHTML('beforeend', quizImgHTML(w));
-    $('qPrompt').insertAdjacentHTML('beforeend', quizPlayBtn(w.word, '🔊', false));
-    var wd = document.createElement('div');
+    const accentBar = document.createElement('div');
+    accentBar.className = 'accent-bar';
+    buildAccentBar(accentBar, inp);
+    inputArea.appendChild(accentBar);
+
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (!q.answered) checkListenAnswer();
+        else if ($('quizNextBtn')) $('quizNextBtn').click();
+      }
+    });
+    setTimeout(() => { inp.focus(); speakWord(w.word, null, play); }, 100);
+  } else if (q.type === 'speak') {
+    q.currentDir = 'speak';
+    const lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.textContent = 'Pronounce Aloud (fr-FR)';
+    promptEl.appendChild(lbl);
+    const wd = document.createElement('div');
     wd.className = 'word';
     wd.textContent = w.word;
-    $('qPrompt').appendChild(wd);
-    var ipa2 = document.createElement('div');
-    ipa2.className = 'ipa';
-    ipa2.textContent = w.ipa;
-    $('qPrompt').appendChild(ipa2);
-    renderMCOptions(w, 'fr2en');
+    promptEl.appendChild(wd);
+    const ipa = document.createElement('div');
+    ipa.className = 'ipa';
+    ipa.textContent = w.ipa || '';
+    promptEl.appendChild(ipa);
+    const mean = document.createElement('div');
+    mean.style.cssText = 'font-size:14px;color:var(--color-vapor-2);margin-top:4px';
+    mean.textContent = w.meaning;
+    promptEl.appendChild(mean);
 
-  } else if (q.type === 'en2fr') {
-    $('qPrompt').innerHTML = '';
-    var lbl3 = document.createElement('div');
-    lbl3.className = 'label';
-    lbl3.textContent = getCategoryIcon(w.category) + ' Translate to French';
-    $('qPrompt').appendChild(lbl3);
-    if (getWordImage(w)) $('qPrompt').insertAdjacentHTML('beforeend', quizImgHTML(w));
-    var wd2 = document.createElement('div');
-    wd2.className = 'word';
-    wd2.textContent = w.meaning;
-    $('qPrompt').appendChild(wd2);
-    renderMCOptions(w, 'en2fr');
+    const controls = document.createElement('div');
+    controls.style.cssText = 'display:flex;justify-content:center;gap:12px;margin-top:14px;flex-wrap:wrap';
+    const hearBtn = document.createElement('button');
+    hearBtn.type = 'button';
+    hearBtn.className = 'btn btn-outline';
+    hearBtn.innerHTML = `${UI_ICONS.volume}<span>Hear Model</span>`;
+    hearBtn.onclick = () => speakWord(w.word, null, hearBtn);
+    controls.appendChild(hearBtn);
 
-  } else if (q.type === 'mc') {
-    var dir = Math.random() < 0.5 ? 'fr2en' : 'en2fr';
-    $('qPrompt').innerHTML = '';
-    var lbl4 = document.createElement('div');
-    lbl4.className = 'label';
-    lbl4.textContent = getCategoryIcon(w.category) + ' Multiple Choice';
-    $('qPrompt').appendChild(lbl4);
-    if (getWordImage(w)) $('qPrompt').insertAdjacentHTML('beforeend', quizImgHTML(w));
-    if (dir === 'fr2en') {
-      $('qPrompt').insertAdjacentHTML('beforeend', quizPlayBtn(w.word, '🔊', false));
-      var wd3 = document.createElement('div');
-      wd3.className = 'word';
-      wd3.textContent = w.word;
-      $('qPrompt').appendChild(wd3);
-      var ipa3 = document.createElement('div');
-      ipa3.className = 'ipa';
-      ipa3.textContent = w.ipa;
-      $('qPrompt').appendChild(ipa3);
+    const micBtn = document.createElement('button');
+    micBtn.type = 'button';
+    micBtn.className = 'btn btn-primary';
+    micBtn.innerHTML = `${UI_ICONS.mic}<span>Record Speech</span>`;
+    controls.appendChild(micBtn);
+    inputArea.appendChild(controls);
+
+    if (!isSpeechRecognitionSupported()) {
+      $('qFeedback').textContent = 'Microphone speech recognition requires Chrome/Edge. Tap Skip or hear model.';
+      $('qFeedback').className = 'quiz-feedback';
+      micBtn.disabled = true;
     } else {
-      $('qPrompt').insertAdjacentHTML('beforeend', quizPlayBtn(w.meaning, '🔊', true));
-      var wd4 = document.createElement('div');
-      wd4.className = 'word';
-      wd4.textContent = w.meaning;
-      $('qPrompt').appendChild(wd4);
+      micBtn.onclick = async () => {
+        if (q.answered) return;
+        micBtn.disabled = true;
+        micBtn.innerHTML = `${UI_ICONS.mic}<span>Listening...</span>`;
+        try {
+          const spoken = await startListening('fr-FR');
+          const result = scorePronunciation(spoken, w.word);
+          q.answered = true;
+          const ok = result.score >= 6;
+          recordAnswer(ok, `Heard "${result.spoken || 'nothing'}" — ${result.accuracy}% match`);
+        } catch (err) {
+          micBtn.disabled = false;
+          micBtn.innerHTML = `${UI_ICONS.mic}<span>Try Again</span>`;
+          $('qFeedback').textContent = err.message || 'Microphone access denied.';
+          $('qFeedback').className = 'quiz-feedback wrong';
+        }
+      };
+    }
+    const skipBtn = document.createElement('button');
+    skipBtn.type = 'button';
+    skipBtn.className = 'quiz-next-btn';
+    skipBtn.id = 'quizNextBtn';
+    skipBtn.textContent = q.idx + 1 >= q.words.length ? 'Finish Quiz' : 'Skip Word';
+    skipBtn.onclick = () => { q.idx++; renderQuizQuestion(); };
+    inputArea.after(skipBtn);
+  } else {
+    const dir = q.type === 'fr2en' ? 'fr2en' : q.type === 'en2fr' ? 'en2fr' : (Math.random() < 0.5 ? 'fr2en' : 'en2fr');
+    q.currentDir = dir;
+    const lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.textContent = dir === 'fr2en' ? `${w.category} · Translate to English` : `${w.category} · Translate to French`;
+    promptEl.appendChild(lbl);
+
+    const play = document.createElement('button');
+    play.type = 'button';
+    play.className = 'quiz-play-btn';
+    play.innerHTML = UI_ICONS.volume;
+    play.setAttribute('aria-label', 'Play pronunciation');
+    play.onclick = () => (dir === 'fr2en' ? speakWord(w.word, null, play) : speakEnglish(w.meaning, play));
+    promptEl.appendChild(play);
+
+    const wd = document.createElement('div');
+    wd.className = 'word';
+    wd.textContent = dir === 'fr2en' ? w.word : w.meaning;
+    promptEl.appendChild(wd);
+
+    if (dir === 'fr2en' && w.ipa) {
+      const ipa = document.createElement('div');
+      ipa.className = 'ipa';
+      ipa.textContent = w.ipa;
+      promptEl.appendChild(ipa);
     }
     renderMCOptions(w, dir);
   }
 }
 
-function speakEnglish(text) {
-  // Speak English text using Web Speech API
-  if (!('speechSynthesis' in window)) return;
-  var utt = new SpeechSynthesisUtterance(text);
-  utt.lang = 'en-US';
-  try { utt.rate = parseFloat($('voiceRate').value) || 0.90; } catch(e) { utt.rate = 0.90; }
-  window.speechSynthesis.speak(utt);
-}
-
 function renderMCOptions(correct, dir) {
-  var pool = VOCABULARY.filter(function(v) { return v.word !== correct.word; });
-  var wrong = shuffle(pool).slice(0, 3);
-  var options = shuffle([correct].concat(shuffle(wrong)));
-  prefetchImagesForWords(options);
-  var container = document.createElement('div');
+  const pool = VOCABULARY.filter(v => v.word !== correct.word);
+  const wrong = shuffle(pool).slice(0, 3);
+  const options = shuffle([correct, ...wrong]);
+  const container = document.createElement('div');
   container.className = 'mc-options';
-  options.forEach(function(o) {
-    var label = dir === 'fr2en' ? o.meaning : o.word;
-    var val = dir === 'fr2en' ? o.meaning : o.word;
-    var correctVal = correct[dir === 'fr2en' ? 'meaning' : 'word'];
-    var img = getWordImage(o);
-    var btn = document.createElement('button');
+
+  options.forEach((o, idx) => {
+    const val = dir === 'fr2en' ? o.meaning : o.word;
+    const correctVal = dir === 'fr2en' ? correct.meaning : correct.word;
+    const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'mc-option';
     btn.dataset.val = val;
-    btn.onclick = function() { checkMC(this, correctVal); };
-    if (img) {
-      var imgWrap = document.createElement('span');
-      imgWrap.className = 'mc-option-img';
-      imgWrap.dataset.word = o.word;
-      var imgEl = document.createElement('img');
-      imgEl.src = img;
-      imgEl.alt = o.word;
-      imgEl.loading = 'lazy';
-      imgEl.onerror = function() { imgFallback(this); };
-      imgWrap.appendChild(imgEl);
-      btn.appendChild(imgWrap);
-    }
-    var txt = document.createElement('span');
+    btn.dataset.mcKey = String(idx + 1);
+    btn.onclick = () => checkMC(btn, correctVal);
+
+    const key = document.createElement('span');
+    key.className = 'mc-option-key';
+    key.textContent = String(idx + 1);
+    btn.appendChild(key);
+
+    const txt = document.createElement('span');
     txt.className = 'mc-option-text';
-    txt.textContent = label;
+    txt.textContent = val;
     btn.appendChild(txt);
-    var playBtn = document.createElement('span');
+
+    const playBtn = document.createElement('span');
     playBtn.className = 'mc-play-btn';
-    playBtn.textContent = '🔊';
-    playBtn.onclick = function(e) {
+    playBtn.innerHTML = UI_ICONS.volume;
+    playBtn.onclick = e => {
       e.stopPropagation();
-      if (dir === 'fr2en') speakWord(o.word);
-      else speakEnglish(o.meaning);
+      if (dir === 'fr2en') speakEnglish(o.meaning, playBtn);
+      else speakWord(o.word, null, playBtn);
     };
     btn.appendChild(playBtn);
+
     container.appendChild(btn);
   });
+
   $('qInputArea').innerHTML = '';
   $('qInputArea').appendChild(container);
 }
 
 function checkMC(btn, correctVal) {
-  if (quizState.answered) return;
+  if (!quizState || quizState.answered) return;
   quizState.answered = true;
-  const val = btn.dataset.val;
-  const correct = val === correctVal;
+  const correct = btn.dataset.val === correctVal;
   btn.classList.add(correct ? 'correct' : 'wrong');
-  // Highlight correct answer
   document.querySelectorAll('.mc-option').forEach(b => {
-    b.disabled = true;
+    b.classList.add('locked');
+    b.setAttribute('aria-disabled', 'true');
     if (b.dataset.val === correctVal) b.classList.add('correct');
   });
   recordAnswer(correct);
 }
 
 function checkListenAnswer() {
-  if (quizState.answered) return;
+  if (!quizState || quizState.answered) return;
   const w = quizState.words[quizState.idx];
   const inp = $('quizInput');
-  const ans = inp.value.trim().toLowerCase();
-  const correct = ans === w.word.toLowerCase();
+  const raw = inp ? inp.value.trim() : '';
+  if (!raw) {
+    if (inp) inp.focus();
+    $('qFeedback').textContent = 'Type the French word first';
+    $('qFeedback').className = 'quiz-feedback';
+    return;
+  }
+  const clean = s => String(s || '').toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/\s+/g, ' ').trim();
+  const correct = clean(raw) === clean(w.word);
   quizState.answered = true;
   inp.classList.add(correct ? 'correct' : 'wrong');
   inp.disabled = true;
-  recordAnswer(correct);
-  if (!correct) {
-    $('qFeedback').innerHTML = `Correct: <strong>${w.word}</strong>`;
-    $('qFeedback').className = 'quiz-feedback wrong';
-  }
+  document.querySelectorAll('#qInputArea .quiz-submit, #qInputArea .accent-key').forEach(el => { el.disabled = true; });
+  recordAnswer(correct, correct ? 'Correct!' : `Answer: ${w.word}`);
 }
 
-function recordAnswer(correct) {
+function recordAnswer(correct, customFeedback = '') {
   const q = quizState;
   const w = q.words[q.idx];
   q.results.push({ word: w, correct });
@@ -1205,224 +1227,209 @@ function recordAnswer(correct) {
     q.score++;
     q.streak++;
     if (q.streak > q.maxStreak) q.maxStreak = q.streak;
-    $('qFeedback').textContent = '✅ Correct!';
+    playCorrectSound();
+    addXP(GAMIFICATION.XP_PER_CORRECT);
+    $('qFeedback').textContent = customFeedback || 'Correct! +10 XP';
     $('qFeedback').className = 'quiz-feedback correct';
     if (q.streak >= 3) fireConfetti();
   } else {
     q.streak = 0;
+    playWrongSound();
+    const target = (q.currentDir || q.type) === 'fr2en' ? w.meaning : w.word;
+    $('qFeedback').textContent = customFeedback || `Correct answer: ${target}`;
     $('qFeedback').className = 'quiz-feedback wrong';
   }
-  hide($('qHint'));
-  showBlock($('qFeedback'));
-  // Always show next button
-  showBlock($('qInputArea'));
-  if (!document.getElementById('quizNextBtn')) {
+  $('qHint').style.display = 'none';
+  if (!$('quizNextBtn')) {
     const nextBtn = document.createElement('button');
+    nextBtn.type = 'button';
     nextBtn.id = 'quizNextBtn';
     nextBtn.className = 'quiz-next-btn';
-    nextBtn.textContent = 'Next →';
-    nextBtn.onclick = () => {
-      quizState.idx++;
-      renderQuizQuestion();
-    };
+    nextBtn.textContent = q.idx + 1 >= q.words.length ? 'Finish Quiz' : 'Next Question';
+    nextBtn.onclick = () => { q.idx++; renderQuizQuestion(); };
     $('qInputArea').after(nextBtn);
+    nextBtn.focus({ preventScroll: true });
   }
   $('qProgress').style.width = (((q.idx + 1) / q.words.length) * 100) + '%';
-  $('qScore').textContent = `Score: ${q.score}/${q.words.length}`;
-  $('qStreak').textContent = q.streak > 1 ? `🔥 ${q.streak}` : '';
+  $('qScore').textContent = `Score ${q.score}/${q.words.length}`;
+  $('qStreak').textContent = q.streak > 1 ? `Streak ${q.streak}` : '';
 }
 
 function endQuiz() {
-  hide($('quizActive')); show($('quizEnd'));
-  var q = quizState;
-  var pct = Math.round((q.score / q.words.length) * 100);
-  var wrong = q.results.filter(function(r) { return !r.correct; });
-  recordQuizScore(q.score, q.words.length, q.type);
+  if (_quizTimer) { clearInterval(_quizTimer); _quizTimer = null; }
+  $('quizActive').style.display = 'none';
+  $('quizEnd').style.display = '';
+  const q = quizState;
+  const answeredTotal = Math.max(1, q.words.length);
+  const pct = Math.round((q.score / answeredTotal) * 100);
+  const wrong = q.results.filter(r => !r.correct);
+  recordQuizScore(q.score, answeredTotal, q.type);
+  gamState.dailyQuestsDone[1] = true;
+  if (pct === 100) addXP(GAMIFICATION.XP_PER_QUIZ_PERFECT);
+  else saveGamState();
   updateStats();
-  $('quizEnd').innerHTML = '';
-  var big = document.createElement('div');
+
+  const endEl = $('quizEnd');
+  endEl.innerHTML = '';
+  const big = document.createElement('div');
   big.className = 'score-big';
-  big.textContent = q.score + '/' + q.words.length;
-  $('quizEnd').appendChild(big);
-  var lbl = document.createElement('div');
+  big.textContent = `${q.score}/${answeredTotal}`;
+  endEl.appendChild(big);
+  const lbl = document.createElement('div');
   lbl.className = 'score-label';
-  lbl.textContent = 'correct answers';
-  $('quizEnd').appendChild(lbl);
-  var pctEl = document.createElement('div');
+  lbl.textContent = 'Correct Answers';
+  endEl.appendChild(lbl);
+  const pctEl = document.createElement('div');
   pctEl.className = 'score-pct ' + (pct >= 80 ? 'great' : pct >= 50 ? 'ok' : 'bad');
-  pctEl.textContent = pct + '%';
-  $('quizEnd').appendChild(pctEl);
-  var streak = document.createElement('p');
-  streak.style.cssText = 'color:var(--gray-400);margin-bottom:24px';
-  streak.textContent = '🔥 Max streak: ' + q.maxStreak;
-  $('quizEnd').appendChild(streak);
+  pctEl.textContent = `${pct}%`;
+  endEl.appendChild(pctEl);
+  const streak = document.createElement('p');
+  streak.style.cssText = 'color:var(--color-vapor-2);font-size:14px';
+  streak.textContent = `Max streak: ${q.maxStreak}`;
+  endEl.appendChild(streak);
+
   if (wrong.length) {
-    var rl = document.createElement('div');
+    const rl = document.createElement('div');
     rl.className = 'review-list';
-    var rlh = document.createElement('h4');
-    rlh.textContent = 'Review these words:';
+    const rlh = document.createElement('h4');
+    rlh.textContent = 'Review these words';
     rl.appendChild(rlh);
-    wrong.forEach(function(r) {
-      var ri = document.createElement('div');
+    wrong.forEach(r => {
+      const ri = document.createElement('div');
       ri.className = 'review-item';
-      var fr = document.createElement('span');
+      const fr = document.createElement('span');
       fr.className = 'fr';
       fr.textContent = r.word.word;
-      var en = document.createElement('span');
+      const en = document.createElement('span');
       en.className = 'en';
       en.textContent = r.word.meaning;
       ri.appendChild(fr);
       ri.appendChild(en);
       rl.appendChild(ri);
     });
-    $('quizEnd').appendChild(rl);
+    endEl.appendChild(rl);
   }
-  var acts = document.createElement('div');
+  const acts = document.createElement('div');
   acts.className = 'actions';
-  var retryBtn = document.createElement('button');
+  const retryBtn = document.createElement('button');
+  retryBtn.type = 'button';
   retryBtn.className = 'btn btn-primary';
-  retryBtn.textContent = '🔄 Try Again';
-  retryBtn.onclick = function() { startQuiz(q.type); };
-  var doneBtn = document.createElement('button');
+  retryBtn.textContent = 'Try Again';
+  retryBtn.onclick = () => startQuiz(q.type);
+  const modesBtn = document.createElement('button');
+  modesBtn.type = 'button';
+  modesBtn.className = 'btn btn-outline';
+  modesBtn.textContent = 'All Modes';
+  modesBtn.onclick = () => openQuiz();
+  const doneBtn = document.createElement('button');
+  doneBtn.type = 'button';
   doneBtn.className = 'btn btn-outline';
-  doneBtn.textContent = '✓ Done';
-  doneBtn.onclick = closeQuiz;
+  doneBtn.textContent = 'Done';
+  doneBtn.onclick = () => closeOverlay('quizOverlay');
   acts.appendChild(retryBtn);
+  acts.appendChild(modesBtn);
   acts.appendChild(doneBtn);
-  $('quizEnd').appendChild(acts);
+  endEl.appendChild(acts);
   if (pct >= 80) fireConfetti();
 }
 
-// === SOUND EFFECTS ===
-function playSound(type) {
-  if (!('AudioContext' in window || 'webkitAudioContext' in window)) return;
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    gain.gain.value = 0.1;
-    if (type === 'correct') {
-      osc.frequency.value = 523;
-      osc.type = 'sine';
-      osc.start();
-      osc.frequency.setValueAtTime(659, ctx.currentTime + 0.1);
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.stop(ctx.currentTime + 0.3);
-    } else if (type === 'wrong') {
-      osc.frequency.value = 200;
-      osc.type = 'sawtooth';
-      osc.start();
-      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.3);
-      osc.stop(ctx.currentTime + 0.3);
-    }
-  } catch (e) {}
-}
-
-// === CONFETTI ===
+// === MOLTEN EMBER CONFETTI ===
 function fireConfetti() {
-  const colors = ['#ff6b6b', '#ffd93d', '#6bcb77', '#4d96ff', '#ff6b9d', '#c9b1ff'];
-  for (let i = 0; i < 50; i++) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || getSceneSettings().motion === 'paused') return;
+  const colors = ['#ffa667', '#ff8a3d', '#d07a3e', '#d9b66b', '#6fc2ae', '#f1e9df'];
+  for (let i = 0; i < 42; i++) {
     const el = document.createElement('div');
     el.className = 'confetti-piece';
     el.style.left = Math.random() * 100 + 'vw';
     el.style.top = '-10px';
-    el.style.width = (Math.random() * 10 + 5) + 'px';
-    el.style.height = (Math.random() * 10 + 5) + 'px';
+    el.style.width = (Math.random() * 8 + 5) + 'px';
+    el.style.height = (Math.random() * 8 + 5) + 'px';
     el.style.background = colors[Math.floor(Math.random() * colors.length)];
-    el.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
-    el.style.setProperty('--dx', (Math.random() * 200 - 100) + 'px');
-    el.style.setProperty('--dy', (window.innerHeight + 50) + 'px');
+    el.style.borderRadius = Math.random() > 0.45 ? '50%' : '2px';
+    el.style.setProperty('--dx', (Math.random() * 220 - 110) + 'px');
+    el.style.setProperty('--dy', (window.innerHeight * 0.85) + 'px');
     el.style.setProperty('--rot', (Math.random() * 720 - 360) + 'deg');
-    el.style.setProperty('--dur', (Math.random() * 0.5 + 0.5) + 's');
+    el.style.setProperty('--dur', (Math.random() * 0.55 + 0.65) + 's');
     document.body.appendChild(el);
-    setTimeout(() => el.remove(), 1500);
+    setTimeout(() => el.remove(), 1400);
   }
 }
 
-// === WORD BOARD ===
+// === WORD BOARD / LEXICON (60fps DocumentFragment + CEFR filters + Audio chip) ===
+let wbCefrFilter = 'all';
+
 function openWordBoard() {
-  $('wbOverlay').classList.add('active');
-  document.body.classList.add('overlay-open');
+  openOverlay('wbOverlay', 'board');
   renderWordBoard();
-  trapFocus($('wbOverlay'));
 }
 
-function closeWordBoard() {
-  $('wbOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
-  releaseFocus($('wbOverlay'));
+function normText(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 }
 
-if ($('btnWordBoard')) $('btnWordBoard').onclick = openWordBoard;
-if ($('wbClose')) $('wbClose').onclick = closeWordBoard;
-
-if ($('wbSearch')) $('wbSearch').oninput = () => renderWordBoard($('wbSearch').value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
-
-function renderWordBoard(search) {
-  var byCategory = {};
-  var norm = function(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
-  VOCABULARY.forEach(function(w) {
-    if (search && !norm(w.word).includes(search) && !norm(w.meaning).includes(search)) return;
+function renderWordBoard() {
+  const search = normText($('wbSearch') ? $('wbSearch').value.trim() : '');
+  const byCategory = {};
+  let total = 0;
+  VOCABULARY.forEach(w => {
+    if (wbCefrFilter !== 'all' && w.cefr !== wbCefrFilter) return;
+    if (search && !normText(w.word).includes(search) && !normText(w.meaning).includes(search)) return;
     if (!byCategory[w.category]) byCategory[w.category] = [];
     byCategory[w.category].push(w);
+    total++;
   });
-  $('wbBody').innerHTML = '';
-  var found = false;
-  Object.keys(byCategory).forEach(function(cat) {
-    found = true;
-    var catDiv = document.createElement('div');
-    catDiv.className = 'wb-category';
-    var catH = document.createElement('h3');
-    catH.textContent = cat;
-    catDiv.appendChild(catH);
-    var wordsDiv = document.createElement('div');
-    wordsDiv.className = 'wb-words';
-    byCategory[cat].forEach(function(w) {
-      var span = document.createElement('span');
-      span.className = 'wb-word';
-      span.textContent = w.word;
-      span.dataset.word = w.word;
-      span.onclick = function() { goToWord(this.dataset.word); };
-      wordsDiv.appendChild(span);
-    });
-    catDiv.appendChild(wordsDiv);
-    $('wbBody').appendChild(catDiv);
-  });
-  if (!found) {
-    var p = document.createElement('p');
-    p.style.cssText = 'text-align:center;color:var(--gray-400);padding:40px';
-    p.textContent = 'No words found';
-    $('wbBody').appendChild(p);
+  if ($('wbCount')) $('wbCount').textContent = `${total} word${total === 1 ? '' : 's'}`;
+  const body = $('wbBody');
+  body.innerHTML = '';
+  if (!total) {
+    const p = document.createElement('p');
+    p.style.cssText = 'text-align:center;color:var(--color-vapor-3);padding:48px 16px';
+    p.textContent = 'No matching words found.';
+    body.appendChild(p);
+    return;
   }
+  const frag = document.createDocumentFragment();
+  Object.keys(byCategory).forEach(cat => {
+    const catDiv = document.createElement('div');
+    catDiv.className = 'wb-category';
+    const h = document.createElement('h3');
+    h.textContent = `${cat} (${byCategory[cat].length})`;
+    catDiv.appendChild(h);
+    const wrap = document.createElement('div');
+    wrap.className = 'wb-words';
+    byCategory[cat].forEach(w => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'wb-word' + (srsData[w.word] && srsData[w.word].mastered ? ' mastered' : '');
+      const lbl = document.createElement('span');
+      lbl.textContent = w.word;
+      chip.appendChild(lbl);
+      const sp = document.createElement('span');
+      sp.className = 'wb-word-play';
+      sp.innerHTML = UI_ICONS.volume;
+      sp.title = `Listen to ${w.word}`;
+      sp.onclick = e => { e.stopPropagation(); speakWord(w.word, null, sp); };
+      chip.appendChild(sp);
+      chip.onclick = () => goToWord(w.word);
+      wrap.appendChild(chip);
+    });
+    catDiv.appendChild(wrap);
+    frag.appendChild(catDiv);
+  });
+  body.appendChild(frag);
 }
 
 function goToWord(word) {
-  const idx = filteredVocab.findIndex(v => v.word === word);
+  let idx = filteredVocab.findIndex(v => v.word === word);
+  if (idx === -1) {
+    selectCategory('All');
+    idx = filteredVocab.findIndex(v => v.word === word);
+  }
   if (idx !== -1) {
     currentIdx = idx;
-    renderWord();
-    closeWordBoard();
-    if ($('dashOverlay').classList.contains('active')) closeDashboard();
-    if ($('analyticsOverlay').classList.contains('active')) closeAnalytics();
-    if ($('settingsOverlay').classList.contains('active')) closeSettings();
-    if ($('addOverlay').classList.contains('active')) closeAddOverlay();
-  } else {
-    // Switch to All category and find
-    currentCategory = 'All';
-    filterWords();
-    const newIdx = filteredVocab.findIndex(v => v.word === word);
-    if (newIdx !== -1) {
-      currentIdx = newIdx;
-      renderWord();
-    }
-    closeWordBoard();
-    if ($('dashOverlay').classList.contains('active')) closeDashboard();
-    if ($('analyticsOverlay').classList.contains('active')) closeAnalytics();
-    if ($('settingsOverlay').classList.contains('active')) closeSettings();
-    if ($('addOverlay').classList.contains('active')) closeAddOverlay();
+    renderWord(0.5);
   }
+  closeOverlay('wbOverlay');
 }
 
 // === UTILITIES ===
@@ -1434,1141 +1441,615 @@ function shuffle(arr) {
   }
   return a;
 }
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+function daysFromNow(n) { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); }
+function dateDiffDays(a, b) { return Math.round((new Date(a) - new Date(b)) / 86400000); }
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10);
-}
-
-function daysFromNow(n) {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
-function dateDiffDays(a, b) {
-  return Math.round((new Date(a) - new Date(b)) / 86400000);
-}
-
-// === SRS / FLASHCARD DATA ===
+// === SRS / FLASHCARDS (SM-2) ===
 let srsData = {};
-
-function saveSRS() {
-  safeSetLocalStorage('srsData', JSON.stringify(srsData));
-}
+function saveSRS() { safeSetLocalStorage('srsData', JSON.stringify(srsData)); }
 function loadSRS() {
-  var d = safeGetLocalStorage('srsData');
+  const d = safeGetLocalStorage('srsData');
   if (d) srsData = safeParseJSON(d, {});
 }
-
-// SM-2 algorithm
 function sm2(card, quality) {
   const q = quality;
   let { ef, interval, rep } = card;
-  if (q < 3) {
-    rep = 0;
-    interval = 1;
-  } else {
+  if (q < 3) { rep = 0; interval = 1; }
+  else {
     if (rep === 0) interval = 1;
     else if (rep === 1) interval = 6;
     else interval = Math.round(interval * ef);
     rep++;
   }
-  ef = ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02));
-  if (ef < 1.3) ef = 1.3;
-  const mastered = interval >= 30;
+  ef = Math.max(1.3, ef + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
   return {
     ef: Math.round(ef * 100) / 100,
-    interval, rep,
+    interval,
+    rep,
     nextReview: daysFromNow(interval),
     lastReview: todayStr(),
     reviewCount: (card.reviewCount || 0) + 1,
-    mastered
+    mastered: interval >= 30,
   };
 }
-
 function getSRS(word) {
   if (!srsData[word]) {
-    srsData[word] = {
-      ef: 2.5, interval: 0, rep: 0,
-      nextReview: todayStr(), lastReview: null,
-      reviewCount: 0, mastered: false
-    };
+    srsData[word] = { ef: 2.5, interval: 0, rep: 0, nextReview: todayStr(), lastReview: null, reviewCount: 0, mastered: false };
   }
   return srsData[word];
 }
-
 function getDueCount() {
   const today = todayStr();
   return VOCABULARY.filter(w => {
-    const s = getSRS(w.word);
-    return !s.mastered && s.nextReview <= today;
+    const s = srsData[w.word];
+    return !s || (!s.mastered && s.nextReview <= today);
   }).length;
 }
-
 function getNewCount() {
   return VOCABULARY.filter(w => !srsData[w.word] || srsData[w.word].reviewCount === 0).length;
 }
-
 function getMasteredCount() {
   return Object.values(srsData).filter(s => s.mastered).length;
 }
-
 function getOverdueCount() {
   const today = todayStr();
   return VOCABULARY.filter(w => {
-    const s = getSRS(w.word);
-    return !s.mastered && s.lastReview && s.nextReview < today;
+    const s = srsData[w.word];
+    return s && !s.mastered && s.lastReview && s.nextReview < today;
   }).length;
 }
-
 function buildFCQueue() {
   const today = todayStr();
   const overdue = [], dueToday = [], newCards = [];
   VOCABULARY.forEach(w => {
-    const s = getSRS(w.word);
-    if (s.reviewCount === 0 || !s.lastReview) newCards.push(w);
+    const s = srsData[w.word];
+    if (!s || s.reviewCount === 0 || !s.lastReview) newCards.push(w);
     else if (s.nextReview < today) overdue.push(w);
     else if (s.nextReview === today) dueToday.push(w);
   });
   return [...shuffle(overdue), ...shuffle(dueToday), ...shuffle(newCards)];
 }
 
-// === FLASHCARD UI ===
-let fcSession = { queue: [], idx: 0, studied: 0, correct: 0, word: '' };
-
+let fcSession = { queue: [], idx: 0, studied: 0, correct: 0, word: '', transitioning: false };
 function openFlashcards() {
-  $('flashcardOverlay').classList.add('active');
-  document.body.classList.add('overlay-open');
-  show($('fcStart')); hide($('fcActive')); hide($('fcEnd'));
+  openOverlay('flashcardOverlay', 'study');
+  $('fcStart').style.display = '';
+  $('fcActive').style.display = 'none';
+  $('fcEnd').style.display = 'none';
   renderFCOverview();
-  trapFocus($('flashcardOverlay'));
 }
-
-function closeFlashcards() {
-  $('flashcardOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
-  releaseFocus($('flashcardOverlay'));
-  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
-}
-
-if ($('btnFlashcards')) $('btnFlashcards').onclick = openFlashcards;
-if ($('fcClose')) $('fcClose').onclick = closeFlashcards;
-if ($('btnStartReview')) $('btnStartReview').onclick = startFCReview;
-
 function renderFCOverview() {
   const total = VOCABULARY.length;
   const due = getDueCount();
   const newCount = getNewCount();
   const overdue = getOverdueCount();
   const mastered = getMasteredCount();
-
-  let html = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:320px;margin:0 auto">`;
-  html += `<div style="background:var(--gray-100);border-radius:var(--radius-sm);padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--navy)">${total}</div><div style="font-size:0.8rem;color:var(--gray-400)">Total Words</div></div>`;
-  html += `<div style="background:var(--green-bg);border-radius:var(--radius-sm);padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--green)">${mastered}</div><div style="font-size:0.8rem;color:var(--gray-400)">Mastered</div></div>`;
-  html += `<div style="background:var(--blue-bg);border-radius:var(--radius-sm);padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--blue)">${due}</div><div style="font-size:0.8rem;color:var(--gray-400)">Due Today</div></div>`;
-  html += `<div style="background:var(--red-bg);border-radius:var(--radius-sm);padding:16px;text-align:center"><div style="font-size:1.8rem;font-weight:800;color:var(--red)">${overdue}</div><div style="font-size:0.8rem;color:var(--gray-400)">Overdue</div></div>`;
-  html += `</div>`;
-  html += `<p style="margin-top:16px;font-size:0.85rem;color:var(--gray-400)">${newCount} new words available</p>`;
-  $('fcOverview').innerHTML = html;
-
+  const limit = Math.max(5, Math.min(50, parseInt(getSettings().newCardsPerDay, 10) || 20));
+  $('fcOverview').innerHTML = `
+    <div class="fc-overview-grid">
+      <div class="fc-ov-box"><div class="fc-ov-num">${total}</div><div class="fc-ov-lbl">Total</div></div>
+      <div class="fc-ov-box"><div class="fc-ov-num" style="color:var(--color-ok)">${mastered}</div><div class="fc-ov-lbl">Mastered</div></div>
+      <div class="fc-ov-box"><div class="fc-ov-num" style="color:var(--color-flame-bright)">${due}</div><div class="fc-ov-lbl">Due</div></div>
+      <div class="fc-ov-box"><div class="fc-ov-num" style="color:var(--color-danger)">${overdue}</div><div class="fc-ov-lbl">Overdue</div></div>
+    </div>
+    <p style="font-size:13.5px;color:var(--color-vapor-2)">${newCount} new cards ready &middot; Session cap: ${limit}</p>
+  `;
   const btn = $('btnStartReview');
   if (due + newCount === 0) {
-    btn.textContent = '✅ All caught up!';
+    btn.textContent = 'All caught up';
     btn.disabled = true;
-    btn.style.opacity = '0.5';
   } else {
-    btn.textContent = `▶ Start Review (${Math.min(due + newCount, 20)} cards)`;
+    btn.textContent = `Start Review (${Math.min(due + newCount, limit)} cards)`;
     btn.disabled = false;
-    btn.style.opacity = '1';
   }
 }
-
 function startFCReview() {
-  const queue = buildFCQueue().slice(0, 20);
+  const limit = Math.max(5, Math.min(50, parseInt(getSettings().newCardsPerDay, 10) || 20));
+  const queue = buildFCQueue().slice(0, limit);
   if (!queue.length) return;
-  fcSession = { queue, idx: 0, studied: 0, correct: 0, word: '' };
-  hide($('fcStart')); show($('fcActive')); hide($('fcEnd'));
-  prefetchImagesForWords(queue).then(() => renderFCQuestion());
+  fcSession = { queue, idx: 0, studied: 0, correct: 0, word: '', transitioning: false };
+  $('fcStart').style.display = 'none';
+  $('fcActive').style.display = '';
+  $('fcEnd').style.display = 'none';
+  renderFCQuestion();
 }
-
 function renderFCQuestion() {
-  var queue = fcSession.queue;
-  var idx = fcSession.idx;
+  const { queue, idx } = fcSession;
   if (idx >= queue.length) { endFCReview(); return; }
-  var w = queue[idx];
+  const w = queue[idx];
   fcSession.word = w.word;
-  var card = getSRS(w.word);
+  fcSession.transitioning = false;
+  document.querySelectorAll('#fcRatingBar button').forEach(b => { b.disabled = false; });
+  const card = getSRS(w.word);
 
-  $('fcCount').textContent = 'Card ' + (idx + 1) + ' of ' + queue.length;
-  $('fcScore').textContent = fcSession.studied > 0 ? Math.round(fcSession.correct / fcSession.studied * 100) + '% accuracy' : '';
-  $('fcProgress').style.width = (idx / queue.length * 100) + '%';
+  $('fcCount').textContent = `Card ${idx + 1} / ${queue.length}`;
+  $('fcScore').textContent = fcSession.studied > 0 ? `${Math.round(fcSession.correct / fcSession.studied * 100)}% accuracy` : '';
+  $('fcProgress').style.width = ((idx / queue.length) * 100) + '%';
 
-  var qType = Math.floor(Math.random() * 2);
-  var frontHTML, backHTML;
-  var examplesHTML = '';
-  if (w.examples && w.examples.length) {
-    var exDiv = document.createElement('div');
-    exDiv.className = 'fc-examples';
-    var exTitle = document.createElement('div');
-    exTitle.className = 'fc-examples-title';
-    exTitle.textContent = 'Examples';
-    exDiv.appendChild(exTitle);
-    w.examples.forEach(function(ex) {
-      var exRow = document.createElement('div');
-      exRow.className = 'fc-example';
-      exRow.style.cursor = 'pointer';
-      exRow.dataset.speak = ex;
-      exRow.onclick = function(e) {
-        e.stopPropagation();
-        speakWord(this.dataset.speak);
-      };
-      var sp = document.createElement('span');
-      sp.style.cssText = 'display:flex;align-items:center;gap:8px';
-      var arrow = document.createElement('span');
-      arrow.style.fontSize = '1.1em';
-      arrow.textContent = '▶';
-      var exText = document.createElement('span');
-      exText.textContent = ex;
-      sp.appendChild(arrow);
-      sp.appendChild(exText);
-      exRow.appendChild(sp);
-      exDiv.appendChild(exRow);
-    });
-    examplesHTML = exDiv.outerHTML;
-  }
-  var categoryIcon = getCategoryIcon(w.category);
-  if (qType === 0) {
-    var _fcImg0 = getWordImage(w);
-    var frontParts0 = [];
-    frontParts0.push('<div class="fc-cat">' + sanitizeHTML(categoryIcon + ' ' + w.category) + '</div>');
-    if (_fcImg0) {
-      frontParts0.push('<div class="fc-img" data-word="' + sanitizeHTML(w.word) + '"><img src="' + sanitizeHTML(_fcImg0) + '" alt="' + sanitizeHTML(w.word) + '" loading="lazy" onerror="imgFallback(this)"></div>');
-    }
-    frontParts0.push('<div class="fc-word">' + sanitizeHTML(w.word) + '</div>');
-    frontParts0.push('<div class="fc-ipa">' + sanitizeHTML(w.ipa) + '</div>');
-    frontParts0.push('<div class="fc-hint">What does this mean?</div>');
-    frontHTML = frontParts0.join('');
-    backHTML = '<div class="fc-meaning">' + sanitizeHTML(w.meaning) + '</div><div class="fc-note">' + sanitizeHTML(w.note || '') + '</div>' + examplesHTML;
-  } else {
-    var _fcImg1 = getWordImage(w);
-    var frontParts1 = [];
-    frontParts1.push('<div class="fc-cat">' + sanitizeHTML(categoryIcon + ' ' + w.category) + '</div>');
-    if (_fcImg1) {
-      frontParts1.push('<div class="fc-img" data-word="' + sanitizeHTML(w.word) + '"><img src="' + sanitizeHTML(_fcImg1) + '" alt="' + sanitizeHTML(w.meaning) + '" loading="lazy" onerror="imgFallback(this)"></div>');
-    }
-    frontParts1.push('<div class="fc-word" style="font-size:1.4rem">' + sanitizeHTML(w.meaning) + '</div>');
-    frontParts1.push('<div class="fc-hint">How do you say this in French?</div>');
-    frontHTML = frontParts1.join('');
-    backHTML = '<div class="fc-meaning">' + sanitizeHTML(w.word) + '</div><div class="fc-ipa">' + sanitizeHTML(w.ipa) + '</div><div class="fc-note">' + sanitizeHTML(w.note || '') + '</div>' + examplesHTML;
-  }
+  const pGood = sm2({ ...card }, 3);
+  const pEasy = sm2({ ...card }, 4);
+  const pPerfect = sm2({ ...card }, 5);
+  const fmt = d => (d >= 30 ? `${Math.round(d / 30)}mo` : `${d}d`);
+  $('fcGoodInterval').textContent = fmt(pGood.interval);
+  $('fcEasyInterval').textContent = fmt(pEasy.interval);
+  $('fcPerfectInterval').textContent = fmt(pPerfect.interval);
 
-  var pGood = sm2(Object.assign({}, card), 3);
-  var pEasy = sm2(Object.assign({}, card), 4);
-  var pPerfect = sm2(Object.assign({}, card), 5);
-  $('fcGoodInterval').textContent = pGood.interval >= 30 ? Math.round(pGood.interval / 30) + 'mo' : pGood.interval + 'd';
-  $('fcEasyInterval').textContent = pEasy.interval >= 30 ? Math.round(pEasy.interval / 30) + 'mo' : pEasy.interval + 'd';
-  $('fcPerfectInterval').textContent = pPerfect.interval >= 30 ? Math.round(pPerfect.interval / 30) + 'mo' : pPerfect.interval + 'd';
+  const examplesHTML = (w.examples && w.examples.length)
+    ? `<div class="fc-examples"><div class="fc-examples-title">Examples</div>${w.examples.map(ex => `<div class="fc-example" data-speak="${sanitizeHTML(ex)}">${sanitizeHTML(ex)}</div>`).join('')}</div>`
+    : '';
+  const showFrFront = Math.random() < 0.6;
+  const frontHTML = showFrFront
+    ? `<div class="fc-cat">${sanitizeHTML(w.cefr || 'A1')} &middot; ${sanitizeHTML(w.category)}</div><div class="fc-word">${sanitizeHTML(w.word)}</div><div class="fc-ipa">${sanitizeHTML(w.ipa || '')}</div><div class="fc-hint">Tap or press Space to reveal</div>`
+    : `<div class="fc-cat">${sanitizeHTML(w.cefr || 'A1')} &middot; ${sanitizeHTML(w.category)}</div><div class="fc-word" style="font-size:1.55rem">${sanitizeHTML(w.meaning)}</div><div class="fc-hint">Recall in French, then flip</div>`;
+  const backHTML = showFrFront
+    ? `<div class="fc-meaning">${sanitizeHTML(w.meaning)}</div><div class="fc-note">${sanitizeHTML(w.note || '')}</div>${examplesHTML}`
+    : `<div class="fc-meaning">${sanitizeHTML(w.word)}</div><div class="fc-ipa">${sanitizeHTML(w.ipa || '')}</div><div class="fc-note">${sanitizeHTML(w.note || '')}</div>${examplesHTML}`;
 
-  $('fcCardArea').innerHTML = '';
-  var cardContainer = document.createElement('div');
-  cardContainer.className = 'fc-card-container';
-  cardContainer.id = 'fcCardContainer';
-  var cardInner = document.createElement('div');
-  cardInner.className = 'fc-card-inner';
-  cardInner.id = 'fcCardInner';
-  var front = document.createElement('div');
-  front.className = 'fc-face fc-front';
-  front.innerHTML = frontHTML;
-  var back = document.createElement('div');
-  back.className = 'fc-face fc-back';
-  back.innerHTML = backHTML;
-  cardInner.appendChild(front);
-  cardInner.appendChild(back);
-  cardContainer.appendChild(cardInner);
-  $('fcCardArea').appendChild(cardContainer);
-  var speakBtn = document.createElement('button');
-  speakBtn.className = 'fc-speak-btn';
-  speakBtn.id = 'fcSpeakBtn';
-  speakBtn.title = 'Listen to pronunciation';
-  speakBtn.textContent = '🔊';
-  $('fcCardArea').appendChild(speakBtn);
-
+  const area = $('fcCardArea');
+  area.innerHTML = `
+    <div class="fc-card-container" id="fcCardContainer">
+      <div class="fc-card-inner" id="fcCardInner">
+        <div class="fc-face fc-front">${frontHTML}</div>
+        <div class="fc-face fc-back">${backHTML}</div>
+      </div>
+    </div>
+    <div style="text-align:center">
+      <button class="fc-speak-btn" id="fcSpeakBtn" type="button">${UI_ICONS.volume}<span>Listen</span></button>
+    </div>
+  `;
+  area.querySelectorAll('.fc-example').forEach(el => {
+    el.onclick = e => { e.stopPropagation(); speakWord(el.dataset.speak, null, el); };
+  });
   $('fcRatingBar').style.display = 'none';
   updateFCStats();
 
-  var container = $('fcCardContainer');
-  container.onclick = function() { flipFCCard(); };
-
-  var touchStartY = 0;
-  container.addEventListener('touchstart', function(e) { touchStartY = e.touches[0].clientY; }, { passive: true });
-  container.addEventListener('touchend', function(e) {
-    var dy = touchStartY - e.changedTouches[0].clientY;
-    var inner = $('fcCardInner');
-    if (!inner.classList.contains('flipped')) {
-      if (dy > 50) flipFCCard();
-    } else {
-      if (dy > 50) rateFCCard(3);
-      else if (dy < -50) rateFCCard(0);
-    }
+  const container = $('fcCardContainer');
+  container.onclick = () => flipFCCard();
+  let touchStartY = 0;
+  container.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+  container.addEventListener('touchend', e => {
+    const dy = touchStartY - e.changedTouches[0].clientY;
+    const inner = $('fcCardInner');
+    if (!inner) return;
+    if (!inner.classList.contains('flipped')) { if (dy > 48) flipFCCard(); }
+    else { if (dy > 48) rateFCCard(3); else if (dy < -48) rateFCCard(0); }
   }, { passive: true });
 }
-
 function flipFCCard() {
   const inner = $('fcCardInner');
   if (!inner) return;
   inner.classList.toggle('flipped');
-  $('fcRatingBar').style.display = inner.classList.contains('flipped') ? '' : 'none';
+  $('fcRatingBar').style.display = inner.classList.contains('flipped') ? 'grid' : 'none';
 }
-
 function rateFCCard(quality) {
+  if (fcSession.transitioning) return;
   const w = fcSession.queue[fcSession.idx];
-  const card = getSRS(w.word);
-  const updated = sm2(card, quality);
-  srsData[w.word] = updated;
+  if (!w) return;
+  fcSession.transitioning = true;
+  document.querySelectorAll('#fcRatingBar button').forEach(b => { b.disabled = true; });
+  srsData[w.word] = sm2(getSRS(w.word), quality);
   saveSRS();
-  updateStats();
+  gamState.wordsStudiedToday++;
   fcSession.studied++;
-  if (quality >= 3) { fcSession.correct++; addXP(GAMIFICATION.XP_PER_FLASHCARD); }
+  if (quality >= 3) {
+    fcSession.correct++;
+    playCorrectSound();
+    addXP(GAMIFICATION.XP_PER_FLASHCARD);
+  } else {
+    playWrongSound();
+  }
+  updateStats();
   fcSession.idx++;
-  setTimeout(() => {
-    renderFCQuestion();
-  }, 200);
+  setTimeout(() => renderFCQuestion(), 180);
 }
-
 function updateFCStats() {
   const { studied, correct } = fcSession;
   $('fcSessionStats').innerHTML = studied > 0
-    ? `Studied: <span>${studied}</span> · Correct: <span>${correct}</span> · Accuracy: <span>${Math.round(correct / studied * 100)}%</span>`
-    : 'Tap the card to flip it';
+    ? `Studied <span>${studied}</span> &middot; Correct <span>${correct}</span> &middot; Accuracy <span>${Math.round(correct / studied * 100)}%</span>`
+    : 'Tap the card or press Space to flip';
 }
-
-if ($('fcRatingBar')) $('fcRatingBar').addEventListener('click', (e) => {
-  const btn = e.target.closest('button[data-q]');
-  if (btn) rateFCCard(parseInt(btn.dataset.q));
-});
-
-document.addEventListener('click', (e) => {
-  if (e.target.id === 'fcSpeakBtn' || e.target.closest('#fcSpeakBtn')) {
-    if (fcSession.idx < fcSession.queue.length) {
-      speakWord(fcSession.queue[fcSession.idx].word);
-    }
-  }
-});
-
 function endFCReview() {
-  hide($('fcActive')); show($('fcEnd'));
-  var studied = fcSession.studied;
-  var correct = fcSession.correct;
-  var pct = studied > 0 ? Math.round(correct / studied * 100) : 0;
-  var mastered = getMasteredCount();
-  $('fcEnd').innerHTML = '';
-  var big = document.createElement('div');
-  big.className = 'score-big';
-  big.textContent = correct + '/' + studied;
-  $('fcEnd').appendChild(big);
-  var lbl = document.createElement('div');
-  lbl.className = 'score-label';
-  lbl.textContent = 'cards correct';
-  $('fcEnd').appendChild(lbl);
-  var pctEl = document.createElement('div');
-  pctEl.className = 'score-pct ' + (pct >= 80 ? 'great' : pct >= 50 ? 'ok' : 'bad');
-  pctEl.textContent = pct + '%';
-  $('fcEnd').appendChild(pctEl);
-  var p1 = document.createElement('p');
-  p1.style.cssText = 'color:var(--gray-400);margin-bottom:8px';
-  p1.textContent = '🎉 ' + mastered + ' words mastered total!';
-  $('fcEnd').appendChild(p1);
-  var p2 = document.createElement('p');
-  p2.style.cssText = 'color:var(--gray-400);margin-bottom:24px;font-size:0.85rem';
-  p2.textContent = 'Cards are scheduled using SM-2 spaced repetition. Come back tomorrow for your next review!';
-  $('fcEnd').appendChild(p2);
-  var acts = document.createElement('div');
-  acts.className = 'actions';
-  var retryBtn = document.createElement('button');
-  retryBtn.className = 'btn btn-primary';
-  retryBtn.id = 'fcRetryBtn';
-  retryBtn.textContent = '🔄 Review More';
-  retryBtn.onclick = function() { hide($('fcEnd')); show($('fcStart')); renderFCOverview(); };
-  var doneBtn = document.createElement('button');
-  doneBtn.className = 'btn btn-outline';
-  doneBtn.id = 'fcDoneBtn';
-  doneBtn.style.color = 'var(--gray-600)';
-  doneBtn.textContent = '✓ Done';
-  doneBtn.onclick = closeFlashcards;
-  acts.appendChild(retryBtn);
-  acts.appendChild(doneBtn);
-  $('fcEnd').appendChild(acts);
+  $('fcActive').style.display = 'none';
+  $('fcEnd').style.display = '';
+  const { studied, correct } = fcSession;
+  const pct = studied > 0 ? Math.round(correct / studied * 100) : 0;
+  const endEl = $('fcEnd');
+  endEl.innerHTML = `
+    <div class="score-big">${correct}/${studied}</div>
+    <div class="score-label">Cards Recalled</div>
+    <div class="score-pct ${pct >= 80 ? 'great' : pct >= 50 ? 'ok' : 'bad'}">${pct}%</div>
+    <p style="color:var(--color-vapor-2);font-size:14px">${getMasteredCount()} total words mastered via SM-2.</p>
+    <div class="actions">
+      <button class="btn btn-primary" id="fcRetryBtn" type="button">Review More</button>
+      <button class="btn btn-outline" id="fcDoneBtn" type="button">Done</button>
+    </div>
+  `;
+  $('fcRetryBtn').onclick = () => { $('fcEnd').style.display = 'none'; $('fcStart').style.display = ''; renderFCOverview(); };
+  $('fcDoneBtn').onclick = () => closeOverlay('flashcardOverlay');
+  if (pct >= 80) fireConfetti();
 }
 
-// === PROGRESS SAVING ===
+// === COURSE MODULE (38 Chapters + Search + Completion + Interactive Exercises) ===
+let courseState = { view: 'list', level: 'all', currentChapter: 0 };
+
+function openCourse() {
+  openOverlay('courseOverlay', 'course');
+  courseRenderList();
+}
+function courseFilterLevel(lvl) {
+  stopAudio();
+  courseState.level = lvl;
+  document.querySelectorAll('.course-level-pill').forEach(p => {
+    p.classList.toggle('active', p.dataset.level === lvl);
+  });
+  courseRenderList();
+}
+function courseRenderList() {
+  stopAudio();
+  courseState.view = 'list';
+  $('courseHeaderTitle').textContent = 'French Course (A0 to A2)';
+  const q = normText($('courseSearchInput') ? $('courseSearchInput').value.trim() : '');
+  const completed = Array.isArray(progress.completedChapters) ? progress.completedChapters : [];
+  const filtered = COURSE_CHAPTERS.filter(ch => {
+    if (courseState.level !== 'all' && ch.level !== courseState.level) return false;
+    if (q && !normText(ch.title).includes(q) && !normText(ch.description || '').includes(q)) return false;
+    return true;
+  });
+  const body = $('courseBody');
+  body.innerHTML = '';
+  const listDiv = document.createElement('div');
+  listDiv.className = 'course-chapter-list';
+  filtered.forEach(ch => {
+    const realIdx = COURSE_CHAPTERS.indexOf(ch);
+    const done = completed.includes(ch.id);
+    const item = document.createElement('div');
+    item.className = 'course-chapter-item' + (done ? ' completed' : '');
+    item.onclick = () => courseShowChapter(realIdx);
+    const num = document.createElement('div');
+    num.className = 'course-chapter-num';
+    num.innerHTML = done ? UI_ICONS.check : String(ch.id);
+    const info = document.createElement('div');
+    info.className = 'course-chapter-info';
+    const title = document.createElement('div');
+    title.className = 'course-chapter-title';
+    title.textContent = ch.title;
+    info.appendChild(title);
+    if (ch.description) {
+      const desc = document.createElement('div');
+      desc.className = 'course-chapter-desc';
+      desc.textContent = ch.description;
+      info.appendChild(desc);
+    }
+    const badge = document.createElement('span');
+    badge.className = `course-level-badge cl-${ch.level.toLowerCase()}`;
+    badge.textContent = ch.level;
+    item.appendChild(num);
+    item.appendChild(info);
+    item.appendChild(badge);
+    listDiv.appendChild(item);
+  });
+  if (!filtered.length) {
+    listDiv.innerHTML = '<p style="color:var(--color-vapor-3);padding:28px">No chapters match your search.</p>';
+  }
+  body.appendChild(listDiv);
+}
+function courseShowChapter(idx) {
+  stopAudio();
+  courseState.view = 'lesson';
+  courseState.currentChapter = idx;
+  const ch = COURSE_CHAPTERS[idx];
+  if (!ch) return;
+  $('courseHeaderTitle').textContent = `Ch ${ch.id}: ${ch.title}`;
+  const body = $('courseBody');
+  body.innerHTML = '';
+
+  const headerDiv = document.createElement('div');
+  headerDiv.className = 'course-lesson-header';
+  const backBtn = document.createElement('button');
+  backBtn.type = 'button';
+  backBtn.className = 'course-back-btn';
+  backBtn.innerHTML = UI_ICONS.chevronLeft;
+  backBtn.setAttribute('aria-label', 'Back to chapters');
+  backBtn.onclick = courseRenderList;
+  const titleDiv = document.createElement('div');
+  titleDiv.className = 'course-lesson-title';
+  titleDiv.textContent = ch.title;
+  const badge = document.createElement('span');
+  badge.className = `course-level-badge cl-${ch.level.toLowerCase()}`;
+  badge.textContent = ch.level;
+  headerDiv.appendChild(backBtn);
+  headerDiv.appendChild(titleDiv);
+  headerDiv.appendChild(badge);
+
+  const contentDiv = document.createElement('div');
+  contentDiv.className = 'course-lesson-content';
+  ch.sections.forEach(s => {
+    if (s.html) {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = s.html;
+      contentDiv.appendChild(wrapper);
+    }
+  });
+
+  // Mark chapter complete button
+  const doneList = Array.isArray(progress.completedChapters) ? progress.completedChapters : (progress.completedChapters = []);
+  const isDone = doneList.includes(ch.id);
+  const completeWrap = document.createElement('div');
+  completeWrap.style.cssText = 'max-width:74ch;margin:0 auto 24px;padding:0 20px;display:flex;justify-content:flex-end';
+  const markBtn = document.createElement('button');
+  markBtn.type = 'button';
+  markBtn.className = isDone ? 'btn btn-outline' : 'btn btn-success';
+  markBtn.textContent = isDone ? 'Chapter Completed' : 'Mark Complete (+25 XP)';
+  markBtn.onclick = () => {
+    if (!doneList.includes(ch.id)) {
+      doneList.push(ch.id);
+      saveProgress();
+      addXP(GAMIFICATION.XP_PER_LESSON);
+      markBtn.className = 'btn btn-outline';
+      markBtn.textContent = 'Chapter Completed';
+      showToast(`Chapter ${ch.id} completed!`);
+    }
+  };
+  completeWrap.appendChild(markBtn);
+
+  // Interactive Chapter Practice from recovered course-exercises.json
+  const exSet = COURSE_EXERCISES.get(ch.id) || [];
+  let exBox = null;
+  if (exSet.length) {
+    exBox = document.createElement('section');
+    exBox.className = 'course-exercises-box';
+    const exH = document.createElement('div');
+    exH.className = 'dash-section-title';
+    exH.textContent = `Interactive Practice (${exSet.length})`;
+    exBox.appendChild(exH);
+    exSet.slice(0, 6).forEach((ex, i) => {
+      const row = document.createElement('div');
+      row.className = 'course-ex-item';
+      const qP = document.createElement('p');
+      qP.style.cssText = 'font-weight:600;color:var(--color-vapor);margin-bottom:8px;font-size:14.5px';
+      qP.textContent = `${i + 1}. ${ex.question}`;
+      row.appendChild(qP);
+      const fb = document.createElement('div');
+      fb.style.cssText = 'font-size:13px;margin-top:6px;min-height:18px';
+      if (ex.type === 'mc' && Array.isArray(ex.options)) {
+        const opts = document.createElement('div');
+        opts.style.cssText = 'display:grid;gap:6px';
+        ex.options.forEach((opt, oi) => {
+          const ob = document.createElement('button');
+          ob.type = 'button';
+          ob.className = 'mc-option';
+          ob.style.minHeight = '42px';
+          ob.textContent = opt;
+          ob.onclick = () => {
+            opts.querySelectorAll('button').forEach(b => b.disabled = true);
+            const ok = oi === ex.answer;
+            ob.classList.add(ok ? 'correct' : 'wrong');
+            if (!ok && opts.children[ex.answer]) opts.children[ex.answer].classList.add('correct');
+            fb.style.color = ok ? 'var(--color-ok)' : 'var(--color-danger)';
+            fb.textContent = ok ? 'Correct!' : `Answer: ${ex.options[ex.answer]}`;
+            if (ok) { playCorrectSound(); addXP(5); } else playWrongSound();
+          };
+          opts.appendChild(ob);
+        });
+        row.appendChild(opts);
+      } else {
+        const wrap = document.createElement('div');
+        wrap.className = 'quiz-input-wrap';
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.className = 'quiz-input';
+        inp.style.height = '40px';
+        inp.placeholder = 'Type answer...';
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'quiz-submit';
+        checkBtn.style.height = '40px';
+        checkBtn.textContent = 'Check';
+        const verify = () => {
+          if (!inp.value.trim()) {
+            inp.focus();
+            fb.style.color = 'var(--color-vapor-2)';
+            fb.textContent = 'Type an answer first.';
+            return;
+          }
+          const ok = verifyCourseFill(inp.value, ex.answer);
+          inp.disabled = true;
+          checkBtn.disabled = true;
+          inp.classList.add(ok ? 'correct' : 'wrong');
+          fb.style.color = ok ? 'var(--color-ok)' : 'var(--color-danger)';
+          fb.textContent = ok ? 'Correct!' : `Answer: ${ex.answer}`;
+          if (ok) { playCorrectSound(); addXP(5); } else playWrongSound();
+        };
+        checkBtn.onclick = verify;
+        inp.onkeydown = e => { if (e.key === 'Enter' && !inp.disabled) verify(); };
+        wrap.appendChild(inp);
+        wrap.appendChild(checkBtn);
+        row.appendChild(wrap);
+      }
+      row.appendChild(fb);
+      exBox.appendChild(row);
+    });
+  }
+
+  const navDiv = document.createElement('div');
+  navDiv.className = 'course-lesson-nav';
+  const prevBtn = document.createElement('button');
+  prevBtn.type = 'button';
+  prevBtn.className = 'course-nav-btn';
+  prevBtn.textContent = 'Previous';
+  prevBtn.disabled = idx === 0;
+  prevBtn.onclick = () => courseShowChapter(Math.max(0, idx - 1));
+  const progressText = document.createElement('span');
+  progressText.className = 'course-progress-text';
+  progressText.textContent = `${idx + 1} / ${COURSE_CHAPTERS.length}`;
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.className = 'course-nav-btn';
+  nextBtn.textContent = 'Next';
+  nextBtn.disabled = idx === COURSE_CHAPTERS.length - 1;
+  nextBtn.onclick = () => courseShowChapter(Math.min(COURSE_CHAPTERS.length - 1, idx + 1));
+  navDiv.appendChild(prevBtn);
+  navDiv.appendChild(progressText);
+  navDiv.appendChild(nextBtn);
+
+  body.appendChild(headerDiv);
+  body.appendChild(contentDiv);
+  body.appendChild(completeWrap);
+  if (exBox) body.appendChild(exBox);
+  body.appendChild(navDiv);
+  body.scrollTop = 0;
+  courseAddAudio();
+}
+
+function courseAddAudio() {
+  const body = $('courseBody');
+  if (!body) return;
+  body.querySelectorAll('.course-lesson-content em, .course-lesson-content strong').forEach(el => {
+    const text = el.textContent.trim();
+    if (!text || text.length < 2 || /^[()\d\s.,:;!?-]+$/.test(text) || el.querySelector('.course-audio-btn')) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'course-audio-btn';
+    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+    btn.title = 'Listen: ' + text;
+    btn.onclick = e => {
+      e.stopPropagation();
+      speak(text, { btn });
+    };
+    el.appendChild(btn);
+  });
+  body.querySelectorAll('.course-lesson-content tr').forEach(row => {
+    if (row.querySelector('th') || row.dataset.audioBound) return;
+    const cells = row.querySelectorAll('td');
+    let bestText = '';
+    cells.forEach(c => {
+      const t = c.textContent.trim();
+      if (t.length > bestText.length && !/^[\d\s.,:;!?()\-]+$/.test(t)) bestText = t;
+    });
+    if (bestText.length >= 2) {
+      row.dataset.audioBound = '1';
+      row.classList.add('course-sentence-row');
+      row.onclick = e => {
+        if (e.target.closest('.course-audio-btn')) return;
+        speak(bestText, { btn: row });
+      };
+    }
+  });
+}
+
+// === PROGRESS & GAMIFICATION (Preserves exact localStorage keys) ===
 let progress = {
   quizScores: [],
   streak: 0,
+  longestStreak: 0,
   lastStudyDate: null,
   wordsStudied: {},
-  totalStudyDays: 0
+  totalStudyDays: 0,
+  completedChapters: [],
 };
-
-function saveProgress() {
-  safeSetLocalStorage('frenchProgress', JSON.stringify(progress));
-}
-
+function saveProgress() { safeSetLocalStorage('frenchProgress', JSON.stringify(progress)); }
 function loadProgress() {
-  var d = safeGetLocalStorage('frenchProgress');
-  if (d) progress = safeParseJSON(d, progress);
-  // Update streak
+  const d = safeGetLocalStorage('frenchProgress');
+  if (d) progress = { ...progress, ...safeParseJSON(d, {}) };
   const today = todayStr();
   if (progress.lastStudyDate) {
     const diff = dateDiffDays(today, progress.lastStudyDate);
     if (diff > 1) progress.streak = 0;
-    else if (diff === 1) progress.streak++;
+    else if (diff === 1) progress.streak = (progress.streak || 0) + 1;
   }
+  progress.longestStreak = Math.max(progress.longestStreak || 0, progress.streak || 0);
 }
-
 function recordQuizScore(score, total, type) {
-  progress.quizScores.push({
-    score, total, type,
-    date: todayStr(),
-    pct: Math.round((score / total) * 100)
-  });
+  progress.quizScores.push({ score, total, type, date: todayStr(), pct: Math.round((score / total) * 100) });
   if (progress.quizScores.length > 50) progress.quizScores = progress.quizScores.slice(-50);
   progress.lastStudyDate = todayStr();
+  progress.longestStreak = Math.max(progress.longestStreak || 0, progress.streak || 0);
   saveProgress();
 }
-
 function recordWordStudied(word) {
-  if (!progress.wordsStudied[word]) {
-    progress.wordsStudied[word] = { count: 0, lastSeen: null };
-  }
+  if (!progress.wordsStudied[word]) progress.wordsStudied[word] = { count: 0, lastSeen: null };
   progress.wordsStudied[word].count++;
   progress.wordsStudied[word].lastSeen = todayStr();
   progress.lastStudyDate = todayStr();
   if (Object.keys(progress.wordsStudied).length % 5 === 0) saveProgress();
 }
-
-function getStreak() { return progress.streak; }
-function getQuizHistory() { return progress.quizScores.slice(-10).reverse(); }
-function getWordsStudiedCount() { return Object.keys(progress.wordsStudied).length; }
-
 function updateStats() {
-  $('statStreak').textContent = getStreak();
-  $('statWords').textContent = getWordsStudiedCount();
-  $('statQuizzes').textContent = progress.quizScores.length;
-  $('statMastered').textContent = getMasteredCount();
-}
-
-// === ADD WORD FEATURE ===
-var _addTranslateDebounce = null;
-
-function loadCustomWords() {
-  var saved = safeParseJSON(safeGetLocalStorage('customFrenchWords') || '[]', []);
-  saved.forEach(function(w) { VOCABULARY.push(w); });
-}
-
-function saveCustomWord(wordObj) {
-  var saved = safeParseJSON(safeGetLocalStorage('customFrenchWords') || '[]', []);
-  saved.push(wordObj);
-  safeSetLocalStorage('customFrenchWords', JSON.stringify(saved));
-}
-
-function getAllVocab() { return VOCABULARY; }
-
-function getAllCategories() {
-  return [...new Set(VOCABULARY.map(function(v) { return v.category; }))];
-}
-
-function translateFRtoEN(text) {
-  return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=' + encodeURIComponent(text))
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data && data[0] && data[0][0] && data[0][0][0]) return data[0][0][0];
-      return '';
-    })
-    .catch(function() { return ''; });
-}
-
-function translateENtoFR(text) {
-  return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=fr&dt=t&q=' + encodeURIComponent(text))
-    .then(function(r) { return r.json(); })
-    .then(function(data) {
-      if (data && data[0] && data[0][0] && data[0][0][0]) return data[0][0][0];
-      return '';
-    })
-    .catch(function() { return ''; });
-}
-
-function generateExampleSentence(word) {
-  // Simple example templates
-  var templates = [
-    'C\'est ' + word + '.',
-    'J\'aime ' + word + '.',
-    'Le ' + word + ' est bien.',
-    'Tu connais ' + word + ' ?',
-    word + ' est important.'
-  ];
-  return templates[Math.floor(Math.random() * templates.length)];
-}
-
-function isDuplicateWord(word) {
-  var lower = word.trim().toLowerCase();
-  return VOCABULARY.some(function(v) {
-    return v.word.trim().toLowerCase() === lower;
-  });
-}
-
-function buildAddOverlay() {
-  var cats = getAllCategories();
-  var container = $('addCategoryOptions');
-  container.innerHTML = '';
-  // Add "My Words" as default custom category, plus all existing
-  var allCats = cats.indexOf('My Words') === -1 ? ['My Words'].concat(cats) : cats;
-  allCats.forEach(function(c, i) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'cat-opt' + (c === 'My Words' || i === 0 ? ' selected' : '');
-    btn.textContent = getCategoryIcon(c) + ' ' + c;
-    btn.onclick = function() {
-      container.querySelectorAll('.cat-opt').forEach(function(b) { b.classList.remove('selected'); });
-      btn.classList.add('selected');
-    };
-    container.appendChild(btn);
-  });
-}
-
-function openAddOverlay() {
-  $('addOverlay').classList.add('active');
-  $('addWordInput').value = '';
-  $('addMeaningInput').value = '';
-  $('addNoteInput').value = '';
-  $('addMeaningInput').placeholder = 'Auto-translated, or type your own';
-  $('addMeaningInput').readOnly = false;
-  $('autoMeaningBadge').style.display = 'none';
-  $('addExistingHint').style.display = 'none';
-  $('addStatus').textContent = '';
-  $('addStatus').className = '';
-  $('addBtn').disabled = false;
-  buildAddOverlay();
-  trapFocus($('addOverlay'));
-  setTimeout(function() { $('addWordInput').focus(); }, 300);
-}
-
-function closeAddOverlay() {
-  $('addOverlay').classList.remove('active');
-  releaseFocus($('addOverlay'));
-  _addTranslateDebounce = null;
-}
-
-function handleAddWordInput() {
-  var val = $('addWordInput').value.trim();
-  if (!val) {
-    $('addMeaningInput').value = '';
-    $('addMeaningInput').placeholder = 'Auto-translated, or type your own';
-    $('autoMeaningBadge').style.display = 'none';
-    $('addExistingHint').style.display = 'none';
-    return;
-  }
-
-  // Check duplicate
-  if (isDuplicateWord(val)) {
-    $('addExistingHint').style.display = 'block';
-  } else {
-    $('addExistingHint').style.display = 'none';
-  }
-
-  // Debounce auto-translate
-  clearTimeout(_addTranslateDebounce);
-  _addTranslateDebounce = setTimeout(function() {
-    $('addMeaningInput').readOnly = true;
-    $('addMeaningInput').value = '';
-    $('addMeaningInput').placeholder = 'Translating...';
-    $('addMeaningInput').classList.add('add-translating');
-
-    translateFRtoEN(val).then(function(meaning) {
-      $('addMeaningInput').classList.remove('add-translating');
-      if (meaning) {
-        $('addMeaningInput').value = meaning;
-        $('addMeaningInput').readOnly = false;
-        $('autoMeaningBadge').style.display = 'inline-flex';
-        $('addMeaningInput').placeholder = 'Auto-translated, or type your own';
-      } else {
-        $('addMeaningInput').readOnly = false;
-        $('addMeaningInput').placeholder = 'Translation failed — type manually';
-      }
-    }).catch(function() {
-      $('addMeaningInput').classList.remove('add-translating');
-      $('addMeaningInput').readOnly = false;
-      $('addMeaningInput').placeholder = 'Translation failed — type manually';
-    });
-  }, 600);
-}
-
-function handleAddWord() {
-  var word = $('addWordInput').value.trim();
-  var meaning = $('addMeaningInput').value.trim();
-  var note = $('addNoteInput').value.trim();
-
-  if (!word) {
-    $('addStatus').textContent = 'Enter a word or sentence first.';
-    $('addStatus').className = 'error';
-    return;
-  }
-
-  if (!meaning) {
-    $('addStatus').textContent = 'Enter the English meaning.';
-    $('addStatus').className = 'error';
-    return;
-  }
-
-  if (isDuplicateWord(word)) {
-    $('addStatus').textContent = 'This word already exists!';
-    $('addStatus').className = 'error';
-    return;
-  }
-
-  // Get selected category
-  var selectedCat = 'My Words';
-  var selBtn = $('addCategoryOptions').querySelector('.cat-opt.selected');
-  if (selBtn) {
-    var txt = selBtn.textContent.trim();
-    // Remove emoji prefix
-    selectedCat = txt.replace(/^[^\s]+\s/, '');
-  }
-
-  // Auto-generate examples
-  var example1 = generateExampleSentence(word);
-  var example2 = 'Cela m\'aide à apprendre ' + word + '.';
-
-  var newWord = {
-    word: word,
-    ipa: '/.../', // placeholder — user can learn pronunciation via audio
-    category: selectedCat,
-    meaning: meaning,
-    examples: [example1, example2],
-    note: note || 'User-added word'
-  };
-
-  // Add to VOCABULARY and persist
-  VOCABULARY.push(newWord);
-  saveCustomWord(newWord);
-
-  // Refresh everything
-  filterWords();
-  renderCategories();
-  // Navigate to the new word
-  var newIdx = VOCABULARY.indexOf(newWord);
-  currentCategory = 'All';
-  filterWords();
-  currentIdx = filteredVocab.indexOf(newWord);
-  if (currentIdx === -1) currentIdx = 0;
-  renderWord();
-  updateStats();
-
-  // Re-select "All" category
-  var allPill = $('categoriesBar').querySelector('.pill[data-cat="All"]');
-  if (allPill) {
-    $('categoriesBar').querySelectorAll('.pill').forEach(function(p) { p.classList.remove('active'); });
-    allPill.classList.add('active');
-  }
-
-  $('addStatus').textContent = 'Added! Playing pronunciation...';
-  $('addStatus').className = 'success';
-  $('addBtn').disabled = true;
-
-  // No auto-play - user presses play button
-
-  // Close after brief delay
-  setTimeout(function() { closeAddOverlay(); }, 1800);
-}
-
-// Wire up Add Word overlay
-function initAddWordFeature() {
-  if ($('btnAddWord')) $('btnAddWord').onclick = openAddOverlay;
-  if ($('addOverlayClose')) $('addOverlayClose').onclick = closeAddOverlay;
-  if ($('addOverlay')) $('addOverlay').onclick = function(e) {
-    if (e.target === $('addOverlay')) closeAddOverlay();
-  };
-  if ($('addWordInput')) $('addWordInput').oninput = handleAddWordInput;
-  if ($('addBtn')) $('addBtn').onclick = handleAddWord;
-}
-
-// === DATA LOADER ===
-async function loadData() {
-  try {
-    VOCABULARY = Array.isArray(vocabularyData) ? vocabularyData : [];
-  } catch(e) {
-    console.error("Failed to load vocabulary:", e);
-  }
-  try {
-    COURSE_CHAPTERS = Array.isArray(courseChaptersData) ? courseChaptersData : [];
-  } catch(e) {
-    console.error("Failed to load course chapters:", e);
+  if ($('statStreak')) $('statStreak').textContent = progress.streak || 0;
+  if ($('statWords')) $('statWords').textContent = Object.keys(progress.wordsStudied || {}).length;
+  if ($('statQuizzes')) $('statQuizzes').textContent = progress.quizScores.length;
+  if ($('statMastered')) $('statMastered').textContent = getMasteredCount();
+  updateHeaderBadges();
+  const dueBadge = $('dockDueBadge');
+  if (dueBadge) {
+    const due = getDueCount();
+    dueBadge.textContent = due > 99 ? '99+' : String(due);
+    dueBadge.hidden = due === 0;
   }
 }
 
-// === FOCUS TRAPPING ===
-var _focusedBeforeOverlay = null;
-function trapFocus(overlayEl) {
-  _focusedBeforeOverlay = document.activeElement;
-  var focusable = overlayEl.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
-  if (focusable.length) focusable[0].focus();
-  overlayEl._trapHandler = function(e) {
-    if (e.key !== 'Tab') return;
-    var first = focusable[0];
-    var last = focusable[focusable.length - 1];
-    if (e.shiftKey) { if (document.activeElement === first) { last.focus(); e.preventDefault(); } }
-    else { if (document.activeElement === last) { first.focus(); e.preventDefault(); } }
-  };
-  overlayEl.addEventListener('keydown', overlayEl._trapHandler);
-}
-function releaseFocus(overlayEl) {
-  if (overlayEl && overlayEl._trapHandler) {
-    overlayEl.removeEventListener('keydown', overlayEl._trapHandler);
-    overlayEl._trapHandler = null;
-  }
-  if (_focusedBeforeOverlay) { _focusedBeforeOverlay.focus(); _focusedBeforeOverlay = null; }
-}
-
-// === EVENT DELEGATION ===
-document.addEventListener('click', function(e) {
-  var el = e.target.closest('[data-action]');
-  if (el) {
-    var action = el.dataset.action;
-    if (action === 'open-dashboard') { openDashboard(); toggleHamburger(); }
-    else if (action === 'open-course') { openCourse(); toggleHamburger(); }
-    else if (action === 'open-flashcards') { openFlashcards(); toggleHamburger(); }
-    else if (action === 'open-word-board') { openWordBoard(); toggleHamburger(); }
-    else if (action === 'open-quiz') { openQuiz(); toggleHamburger(); }
-    else if (action === 'open-analytics') { openAnalytics(); toggleHamburger(); }
-    else if (action === 'open-add-word') { openAddOverlay(); toggleHamburger(); }
-    else if (action === 'open-settings') { openSettings(); toggleHamburger(); }
-    else if (action === 'close-course') { closeCourse(); }
-    else if (action === 'close-analytics') { closeAnalytics(); }
-    else if (action === 'close-settings') { closeSettings(); }
-    else if (action === 'close-dashboard') { closeDashboard(); }
-    return;
-  }
-  if (e.target.id === 'hamburgerBtn' || e.target.closest('#hamburgerBtn')) { toggleHamburger(); return; }
-  if (e.target.id === 'catScrollLeft' || e.target.closest('#catScrollLeft')) { scrollCategories(-1); return; }
-  if (e.target.id === 'catScrollRight' || e.target.closest('#catScrollRight')) { scrollCategories(1); return; }
-  var levelPill = e.target.closest('.course-level-pill');
-  if (levelPill) { courseFilterLevel(levelPill.dataset.level); return; }
-});
-
-// === INIT ===
-var _bootStarted = false;
-function _boot() {
-  if (_bootStarted) return;
-  _bootStarted = true;
-  loadData().then(function() {
-  try {
-    loadCustomWords();
-    loadSRS();
-    loadProgress();
-    filterWords();
-    renderCategories();
-    renderWord();
-    updateStats();
-    initAddWordFeature();
-  } catch(e) {
-    console.error('Init failed:', e);
-    var el = document.getElementById('main') || document.querySelector('.main');
-    if (el) {
-      el.innerHTML = '';
-      var errDiv = document.createElement('div');
-      errDiv.style.cssText = 'padding:40px;text-align:center;font-family:sans-serif';
-      var errH = document.createElement('h2');
-      errH.textContent = 'App failed to start';
-      var errP = document.createElement('p');
-      errP.style.cssText = 'color:#666;margin:12px 0';
-      errP.textContent = e.message || 'Unknown error';
-      var errHint = document.createElement('p');
-      errHint.style.cssText = 'color:#999;font-size:0.85rem';
-      errHint.textContent = 'Try refreshing or using Chrome.';
-      errDiv.appendChild(errH);
-      errDiv.appendChild(errP);
-      errDiv.appendChild(errHint);
-      el.appendChild(errDiv);
-    }
-  }
-  });
-}
-export function initApp() {
-  _boot();
-}
-// Self-boot fallback for direct module usage (also covered by main.js -> initApp).
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', _boot);
-} else {
-  _boot();
-}
-
-// === COURSE MODULE (additive, does not touch existing code) ===
-let COURSE_CHAPTERS = [];
-let courseState = { view: 'list', level: 'all', currentChapter: 0 };
-
-function openCourse() {
-  var ov = document.getElementById('courseOverlay');
-  if (ov) { ov.classList.add('active'); ov.style.display = 'flex'; }
-  courseRenderList();
-}
-function closeCourse() {
-  var ov = document.getElementById('courseOverlay');
-  if (ov) { ov.classList.remove('active'); ov.style.display = 'none'; }
-}
-function courseFilterLevel(lvl) {
-  courseState.level = lvl;
-  document.querySelectorAll('.course-level-pill').forEach(function(p) {
-    p.classList.toggle('active', p.getAttribute('data-level') === lvl);
-  });
-  if (courseState.view === 'list') courseRenderList();
-}
-function courseRenderList() {
-  courseState.view = 'list';
-  document.getElementById('courseHeaderTitle').textContent = 'French Course (A0→A2)';
-  var filtered = courseState.level === 'all' ? COURSE_CHAPTERS : COURSE_CHAPTERS.filter(function(c) { return c.level === courseState.level; });
-  var body = document.getElementById('courseBody');
-  body.innerHTML = '';
-  var listDiv = document.createElement('div');
-  listDiv.className = 'course-chapter-list';
-  filtered.forEach(function(ch) {
-    var realIdx = COURSE_CHAPTERS.indexOf(ch);
-    var item = document.createElement('div');
-    item.className = 'course-chapter-item';
-    item.dataset.idx = realIdx;
-    item.onclick = function() { courseShowChapter(parseInt(this.dataset.idx)); };
-    var numDiv = document.createElement('div');
-    numDiv.className = 'course-chapter-num';
-    numDiv.textContent = ch.id;
-    var infoDiv = document.createElement('div');
-    infoDiv.className = 'course-chapter-info';
-    var titleDiv = document.createElement('div');
-    titleDiv.className = 'course-chapter-title';
-    titleDiv.textContent = ch.title;
-    infoDiv.appendChild(titleDiv);
-    if (ch.description) {
-      var descDiv = document.createElement('div');
-      descDiv.className = 'course-chapter-desc';
-      descDiv.textContent = ch.description;
-      infoDiv.appendChild(descDiv);
-    }
-    var badge = document.createElement('span');
-    badge.className = 'course-level-badge cl-' + ch.level.toLowerCase();
-    badge.textContent = ch.level;
-    item.appendChild(numDiv);
-    item.appendChild(infoDiv);
-    item.appendChild(badge);
-    listDiv.appendChild(item);
-  });
-  body.appendChild(listDiv);
-}
-function courseShowChapter(idx) {
-  courseState.view = 'lesson';
-  courseState.currentChapter = idx;
-  var ch = COURSE_CHAPTERS[idx];
-  document.getElementById('courseHeaderTitle').textContent = 'Ch' + ch.id + ': ' + ch.title.substring(0, 40);
-  var body = document.getElementById('courseBody');
-  body.innerHTML = '';
-  var viewDiv = document.createElement('div');
-  viewDiv.className = 'course-lesson-view';
-  var headerDiv = document.createElement('div');
-  headerDiv.className = 'course-lesson-header';
-  var backBtn = document.createElement('button');
-  backBtn.className = 'course-back-btn';
-  backBtn.textContent = '‹';
-  backBtn.onclick = courseRenderList;
-  var titleDiv = document.createElement('div');
-  titleDiv.className = 'course-lesson-title';
-  titleDiv.textContent = ch.title;
-  var badge = document.createElement('span');
-  badge.className = 'course-level-badge cl-' + ch.level.toLowerCase();
-  badge.textContent = ch.level;
-  headerDiv.appendChild(backBtn);
-  headerDiv.appendChild(titleDiv);
-  headerDiv.appendChild(badge);
-  var contentDiv = document.createElement('div');
-  contentDiv.className = 'course-lesson-content';
-  ch.sections.forEach(function(s) {
-    if (s.html) {
-      var wrapper = document.createElement('div');
-      wrapper.innerHTML = s.html;
-      contentDiv.appendChild(wrapper);
-    }
-  });
-  var navDiv = document.createElement('div');
-  navDiv.className = 'course-lesson-nav';
-  var prevBtn = document.createElement('button');
-  prevBtn.className = 'course-nav-btn';
-  prevBtn.textContent = '‹ Previous';
-  prevBtn.disabled = idx === 0;
-  if (!prevBtn.disabled) prevBtn.onclick = function() { courseShowChapter(Math.max(0, idx - 1)); };
-  var progressText = document.createElement('span');
-  progressText.className = 'course-progress-text';
-  progressText.textContent = (idx + 1) + ' / ' + COURSE_CHAPTERS.length;
-  var nextBtn = document.createElement('button');
-  nextBtn.className = 'course-nav-btn';
-  nextBtn.textContent = 'Next ›';
-  nextBtn.disabled = idx === COURSE_CHAPTERS.length - 1;
-  if (!nextBtn.disabled) nextBtn.onclick = function() { courseShowChapter(Math.min(COURSE_CHAPTERS.length - 1, idx + 1)); };
-  navDiv.appendChild(prevBtn);
-  navDiv.appendChild(progressText);
-  navDiv.appendChild(nextBtn);
-  viewDiv.appendChild(headerDiv);
-  viewDiv.appendChild(contentDiv);
-  viewDiv.appendChild(navDiv);
-  body.appendChild(viewDiv);
-  body.scrollTop = 0;
-  courseAddAudio();
-}
-// Close on backdrop click
-document.addEventListener('DOMContentLoaded', function() {
-  var ov = document.getElementById('courseOverlay');
-  if (ov) {
-    ov.addEventListener('click', function(e) {
-      if (e.target === ov) closeCourse();
-    });
-  }
-});
-
-
-// Course-specific speak that manages its own visual state
-function courseSpeak(text, onEnd) {
-  stopAudio();
-  setTimeout(function() {
-    androidReady = !!(window.AndroidTTS && window.AndroidTTS.isReady && window.AndroidTTS.isReady());
-    if (androidReady) {
-      var id = 'c' + (++_ttsId);
-      _ttsCb[id] = { start: function(){}, done: function(){ if(onEnd) onEnd(); }, fail: function(){ _courseWebSpeak(text, onEnd); } };
-      try { window.AndroidTTS.speak(text, id); return; } catch(e) {}
-    }
-    _courseWebSpeak(text, onEnd);
-  }, 50);
-}
-function _courseWebSpeak(text, onEnd) {
-  var url = audioMap[text] || ('https://translate.google.com/translate_tts?ie=UTF-8&q=' + encodeURIComponent(text) + '&tl=fr&client=gtx');
-  if (window.currentAudio) { try { window.currentAudio.pause(); } catch(e) {} }
-  var audio = new Audio();
-  audio.referrerPolicy = 'no-referrer';
-  audio.src = url;
-  window.currentAudio = audio;
-  try {
-    var rate = parseFloat(document.getElementById('voiceRate') ? document.getElementById('voiceRate').value : 1.0) || 1.0;
-    if (Math.abs(rate - 1.0) > 0.05) audio.playbackRate = rate;
-  } catch(e) {}
-  var fallback = function() {
-    window.currentAudio = null;
-    if (onEnd) onEnd();
-    if ('speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel();
-        var utt = new SpeechSynthesisUtterance(text);
-        utt.lang = 'fr-FR';
-        utt.rate = _ttsRate();
-        if (window._bestFrVoice) utt.voice = window._bestFrVoice;
-        window.speechSynthesis.speak(utt);
-      } catch(e) {}
-    }
-  };
-  audio.onended = function() { window.currentAudio = null; if (onEnd) onEnd(); };
-  audio.onerror = fallback;
-  var p = audio.play();
-  if (p) p.catch(fallback);
-}
-// === COURSE AUDIO (additive) ===
-function courseAddAudio() {
-  var body = document.getElementById('courseBody');
-  if (!body) return;
-
-  // A) Add play buttons to French words in <em> tags inside lesson content
-  var ems = body.querySelectorAll('.course-lesson-content em, .course-lesson-content strong');
-  for (var i = 0; i < ems.length; i++) {
-    var el = ems[i];
-    var text = el.textContent.trim();
-    // Only add button if it looks like a French word/phrase (not parenthetical English)
-    if (!text || text.length < 2 || text.match(/^[()\d\s.,:;!?-]+$/) || el.querySelector('.course-audio-btn')) continue;
-    // Skip if parent already has a play button
-    var btn = document.createElement('button');
-    btn.className = 'course-audio-btn';
-    btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></svg>';
-    btn.title = 'Listen: ' + text;
-    btn.setAttribute('data-speak', text);
-    btn.onclick = function(e) {
-      e.stopPropagation();
-      var txt = this.getAttribute('data-speak');
-      speak(txt, { btn: this });
-    };
-    el.appendChild(btn);
-  }
-
-  // B) Make table rows clickable to play the French sentence
-  var rows = body.querySelectorAll('.course-lesson-content tr');
-  for (var j = 0; j < rows.length; j++) {
-    var row = rows[j];
-    if (row.querySelector('th') || row.getAttribute('data-audio-bound')) continue;
-    // Skip header rows
-    var cells = row.querySelectorAll('td');
-    if (cells.length === 0) continue;
-    row.setAttribute('data-audio-bound', '1');
-    // Find the most French-looking cell (longest non-English-dominant text)
-    var bestText = '';
-    for (var k = 0; k < cells.length; k++) {
-      var t = cells[k].textContent.trim();
-      if (t.length > bestText.length && !t.match(/^[\d\s.,:;!?()\-]+$/)) bestText = t;
-    }
-    if (bestText && bestText.length >= 2) {
-      row.classList.add('course-sentence-row');
-      row.setAttribute('data-speak', bestText);
-      row.onclick = function(e) {
-        // Don't trigger if clicking a play button inside
-        if (e.target.classList && e.target.classList.contains('course-audio-btn')) return;
-        var txt = this.getAttribute('data-speak');
-        // Remove playing class from all rows first
-        var all = document.querySelectorAll('.course-sentence-row.playing');
-        for (var m = 0; m < all.length; m++) all[m].classList.remove('playing');
-        this.classList.add('playing');
-        var self = this;
-        courseSpeak(txt, function() { self.classList.remove('playing'); });
-      };
-    }
-  }
-
-  // C) Make list items with French content clickable
-  var lis = body.querySelectorAll('.course-lesson-content li');
-  for (var n = 0; n < lis.length; n++) {
-    var li = lis[n];
-    if (li.getAttribute('data-audio-bound')) continue;
-    var liText = li.textContent.trim();
-    // Only for items that look like sentences or have French content
-    if (liText.length < 3 || li.querySelector('.course-audio-btn') || li.querySelector('.course-sentence-row')) continue;
-    // Check if item contains French-looking content (has accented chars or common French words)
-    if (liText.match(/[éèêëàâäùûüôöîïçœæ]/i) || liText.match(/\b(je|tu|il|elle|nous|vous|ils|elles|est|sont|avoir|faire|aller|dire|pouvoir|vouloir|devoir|savoir|parler|manger|boire)\b/i)) {
-      li.setAttribute('data-audio-bound', '1');
-      li.classList.add('course-sentence-row');
-      li.setAttribute('data-speak', liText);
-      li.onclick = function(e) {
-        if (e.target.classList && e.target.classList.contains('course-audio-btn')) return;
-        var txt = this.getAttribute('data-speak');
-        var all = document.querySelectorAll('.course-sentence-row.playing');
-        for (var m = 0; m < all.length; m++) all[m].classList.remove('playing');
-        this.classList.add('playing');
-        var self = this;
-        courseSpeak(txt, function() { self.classList.remove('playing'); });
-      };
-    }
-  }
-}
-
-
-// === GAMIFICATION ENGINE ===
 const GAMIFICATION = {
   XP_PER_CORRECT: 10,
   XP_PER_FLASHCARD: 5,
   XP_PER_LESSON: 25,
   XP_PER_QUIZ_PERFECT: 50,
-  XP_PER_STREAK: 15,
-  LEVEL_XP: [0,50,150,300,500,800,1200,1800,2500,3500,5000,7000,10000,14000,20000]
+  LEVEL_XP: [0, 50, 150, 300, 500, 800, 1200, 1800, 2500, 3500, 5000, 7000, 10000, 14000, 20000],
 };
-
 let gamState = {
-  xp: 0,
-  level: 1,
-  gems: 0,
-  dailyXP: 0,
-  dailyGoal: 20,
-  dailyQuestsDone: [false,false,false],
-  wordsStudiedToday: 0,
-  questsCompleted: 0,
-  achievements: []
+  xp: 0, level: 1, gems: 0, dailyXP: 0, dailyGoal: 20,
+  dailyQuestsDone: [false, false, false], wordsStudiedToday: 0, questsCompleted: 0, achievements: [],
 };
-
 function loadGamState() {
-  var d = safeGetLocalStorage('gamState');
+  const d = safeGetLocalStorage('gamState');
   if (d) {
-    var parsed = safeParseJSON(d, null);
+    const parsed = safeParseJSON(d, null);
     if (parsed) {
       Object.assign(gamState, parsed);
-      var today = todayStr();
-      if (gamState._lastDay !== today) {
+      if (gamState._lastDay !== todayStr()) {
         gamState.dailyXP = 0;
         gamState.wordsStudiedToday = 0;
-        gamState.dailyQuestsDone = [false,false,false];
-        gamState._lastDay = today;
+        gamState.dailyQuestsDone = [false, false, false];
+        gamState._lastDay = todayStr();
       }
     }
   }
-  gamState.dailyGoal = getSettings().dailyGoal;
+  gamState.dailyGoal = getSettings().dailyGoal || 20;
 }
-
 function saveGamState() {
   gamState._lastDay = todayStr();
   safeSetLocalStorage('gamState', JSON.stringify(gamState));
 }
-
-function addXP(amount) {
-  gamState.xp += amount;
-  gamState.dailyXP += amount;
-  const oldLevel = gamState.level;
-  gamState.level = getLevelForXP(gamState.xp);
-  if (gamState.level > oldLevel) showLevelUp(gamState.level);
-  saveGamState();
-  updateHeaderBadges();
-  showXPFloat(amount);
-  checkDailyGoal();
-}
-
 function getLevelForXP(xp) {
   for (let i = GAMIFICATION.LEVEL_XP.length - 1; i >= 0; i--) {
     if (xp >= GAMIFICATION.LEVEL_XP[i]) return i + 1;
   }
   return 1;
 }
-
-function getXPForNextLevel() {
-  const lvl = gamState.level;
-  if (lvl >= GAMIFICATION.LEVEL_XP.length) return Infinity;
-  return GAMIFICATION.LEVEL_XP[lvl];
-}
-
-function getXPProgress() {
-  const lvl = gamState.level;
-  const current = gamState.xp - (GAMIFICATION.LEVEL_XP[lvl-1] || 0);
-  const needed = (GAMIFICATION.LEVEL_XP[lvl] || getXPForNextLevel()) - (GAMIFICATION.LEVEL_XP[lvl-1] || 0);
-  return needed > 0 ? Math.min(current / needed, 1) : 1;
-}
-
-function showLevelUp(level) {
-  const div = document.createElement('div');
-  div.style.cssText = 'position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.6)';
-  div.innerHTML = '<div style="text-align:center;color:white;animation:scaleIn 0.5s var(--ease-spring)"><div style="font-size:4rem">🎉</div><div style="font-size:1.5rem;font-weight:800;margin:8px 0">Level '+level+'!</div><div style="opacity:0.7">You are getting better every day</div></div>';
-  div.onclick = () => div.remove();
-  document.body.appendChild(div);
-  setTimeout(() => div.remove(), 3000);
-}
-
-function showXPFloat(amount) {
+function addXP(amount) {
+  gamState.xp += amount;
+  gamState.dailyXP += amount;
+  const oldLvl = gamState.level;
+  gamState.level = getLevelForXP(gamState.xp);
+  if (gamState.level > oldLvl) showToast(`Level up! You reached Lv ${gamState.level}`);
+  saveGamState();
+  updateHeaderBadges();
   const el = document.createElement('div');
   el.className = 'xp-float';
-  el.textContent = '+' + amount + ' XP';
-  el.style.right = '20px';
-  el.style.top = '60px';
+  el.textContent = `+${amount} XP`;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 1300);
 }
+function updateHeaderBadges() {
+  if ($('hdrLevel')) $('hdrLevel').textContent = `Lv ${gamState.level}`;
+  if ($('hdrStreakN')) $('hdrStreakN').textContent = String(progress.streak || 0);
+  if ($('hdrStreak')) $('hdrStreak').classList.toggle('zero', !(progress.streak > 0));
+}
 
-// === WORD OF THE DAY ===
+// === DASHBOARD & 7-DAY STREAK CALENDAR ===
 function getWordOfTheDay() {
-  const day = new Date().getDate();
-  return VOCABULARY[day % VOCABULARY.length];
+  const day = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 86400000);
+  return VOCABULARY[day % VOCABULARY.length] || VOCABULARY[0];
 }
-
-// === DAILY QUESTS ===
-function getDailyQuests() {
-  return [
-    { title: 'Review 10 flashcards', icon: 'qz', target: 10, current: Math.min(gamState.wordsStudiedToday, 10), color: 'var(--blue)' },
-    { title: 'Complete 1 quiz', icon: 'fc', target: 1, current: gamState.dailyQuestsDone[1] ? 1 : 0, color: 'var(--green)' },
-    { title: 'Learn 5 new words', icon: 'wr', target: 5, current: Math.min(getTodayNewWords(), 5), color: 'var(--amber)' }
-  ];
-}
-
 function getTodayNewWords() {
   const today = todayStr();
   return Object.keys(progress.wordsStudied || {}).filter(k => {
@@ -2576,133 +2057,87 @@ function getTodayNewWords() {
     return w && w.lastSeen === today && (!srsData[k] || srsData[k].reviewCount <= 1);
   }).length;
 }
-
-function checkDailyGoal() {
-  if (gamState.dailyXP >= gamState.dailyGoal && !gamState.achievements.includes('daily_goal_' + todayStr())) {
-    gamState.achievements.push('daily_goal_' + todayStr());
-    gamState.gems += 5;
-    saveGamState();
-  }
-  checkQuests();
-}
-
-function checkQuests() {
-  const quests = getDailyQuests();
-  quests.forEach((q, i) => {
-    if (q.current >= q.target && !gamState.dailyQuestsDone[i]) {
-      gamState.dailyQuestsDone[i] = true;
-      gamState.questsCompleted++;
-      gamState.gems += 2;
-      saveGamState();
-    }
-  });
-}
-
-
-// === DASHBOARD ===
 function openDashboard() {
   loadGamState();
-  var ov = $('dashOverlay');
-  ov.classList.add('active');
-  document.body.classList.add('overlay-open');
+  openOverlay('dashOverlay', 'dashboard');
   renderDashboard();
-  trapFocus(ov);
 }
-
-function closeDashboard() {
-  $('dashOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
-  releaseFocus($('dashOverlay'));
-}
-
 function renderDashboard() {
-  // Greeting
   const h = new Date().getHours();
-  const greet = h < 12 ? 'Bonjour!' : h < 18 ? 'Bon apr\u00e8s-midi!' : 'Bonsoir!';
-  $('dashGreeting').textContent = greet;
+  $('dashGreeting').textContent = h < 12 ? 'Bonjour!' : h < 18 ? 'Bon après-midi!' : 'Bonsoir!';
   $('dashName').textContent = getSettings().name || 'French Learner';
-
-  // Stats
   const mastered = getMasteredCount();
   const due = getDueCount();
-  $('dashXP').textContent = gamState.xp;
-  $('dashWords').textContent = Object.keys(progress.wordsStudied || {}).length;
-  $('dashMastered').textContent = mastered;
-  $('dashDue').textContent = due;
-  $('dashLevel').textContent = 'Lv ' + gamState.level;
-  $('dashStreakNum').textContent = progress.streak || 0;
+  $('dashXP').textContent = String(gamState.xp);
+  $('dashWords').textContent = String(Object.keys(progress.wordsStudied || {}).length);
+  $('dashMastered').textContent = String(mastered);
+  $('dashDue').textContent = String(due);
+  $('dashLevel').textContent = `Lv ${gamState.level}`;
+  $('dashStreakNum').textContent = String(progress.streak || 0);
   $('dashStreakBadge').className = 'streak-badge' + (progress.streak ? '' : ' zero');
 
-  // Daily goal ring
-  const pct = Math.min(gamState.dailyXP / gamState.dailyGoal, 1);
-  const circumference = 2 * Math.PI * 52;
-  $('dashGoalRing').style.strokeDashoffset = circumference * (1 - pct);
-  $('dashGoalRing').style.stroke = pct >= 1 ? 'var(--green)' : 'var(--blue)';
-  $('dashGoalText').textContent = gamState.dailyXP + ' / ' + gamState.dailyGoal + ' XP today';
+  const pct = Math.min(gamState.dailyXP / Math.max(1, gamState.dailyGoal), 1);
+  const circ = 2 * Math.PI * 52;
+  $('dashGoalRing').style.strokeDashoffset = String(circ * (1 - pct));
+  $('dashGoalRing').style.stroke = pct >= 1 ? 'var(--color-ok)' : 'var(--color-flame)';
+  $('dashGoalText').textContent = `${gamState.dailyXP} / ${gamState.dailyGoal} XP today`;
 
-  // Word of the Day
+  // Populate 7-day Streak Calendar
+  const cal = $('streakCalendar');
+  if (cal) {
+    cal.innerHTML = '';
+    const today = new Date();
+    const dayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - i);
+      const ds = d.toISOString().slice(0, 10);
+      const studiedCount = Object.values(progress.wordsStudied || {}).filter(w => w && w.lastSeen === ds).length;
+      const cell = document.createElement('div');
+      cell.className = 'streak-day' + (studiedCount > 0 ? ' active' : '') + (i === 0 ? ' today' : '');
+      cell.title = `${ds}: ${studiedCount} words`;
+      cell.innerHTML = `<span>${dayLetters[d.getDay()]}</span><span class="streak-day-dot">${studiedCount > 0 ? UI_ICONS.check : ''}</span>`;
+      cal.appendChild(cell);
+    }
+  }
+
   const wotd = getWordOfTheDay();
-  $('dashWodFr').textContent = wotd.word;
-  $('dashWodIpa').textContent = wotd.ipa || '';
-  $('dashWodEn').textContent = wotd.meaning;
-  const ex = (wotd.examples && wotd.examples[0]) ? wotd.examples[0] : '';
-  $('dashWodEx').textContent = ex ? 'e.g. "' + ex + '"' : '';
+  if (wotd) {
+    $('dashWodFr').textContent = wotd.word;
+    $('dashWodIpa').textContent = wotd.ipa || '';
+    $('dashWodEn').textContent = wotd.meaning;
+    const ex = wotd.examples && wotd.examples[0] ? wotd.examples[0] : '';
+    $('dashWodEx').textContent = ex ? `"${ex}"` : '';
+  }
 
-  // Quests
-  const quests = getDailyQuests();
-  let qhtml = '';
-  quests.forEach((q, i) => {
-    const done = gamState.dailyQuestsDone[i];
-    const pctq = Math.min(q.current / q.target, 1);
-    qhtml += '<div class="dash-quest"><div class="dash-quest-icon ' + q.icon + '">' + (done ? '\u2713' : ['\u{1F4DD}','\u2753','\u{1F4DA}'][i]) + '</div><div class="dash-quest-text"><div class="dash-quest-title">' + q.title + (done ? ' \u2714' : '') + '</div><div class="dash-quest-bar"><div class="dash-quest-fill" style="width:' + (pctq*100) + '%;background:' + q.color + '"></div></div></div></div>';
-  });
-  $('dashQuests').innerHTML = qhtml;
+  const quests = [
+    { title: 'Review 10 flashcards', icon: UI_ICONS.flashcards, target: 10, current: Math.min(gamState.wordsStudiedToday, 10) },
+    { title: 'Complete 1 quiz', icon: UI_ICONS.quiz, target: 1, current: gamState.dailyQuestsDone[1] ? 1 : 0 },
+    { title: 'Explore 5 words today', icon: UI_ICONS.sparkles, target: 5, current: Math.min(getTodayNewWords(), 5) },
+  ];
+  $('dashQuests').innerHTML = quests.map(q => {
+    const done = q.current >= q.target;
+    const pctq = Math.min(q.current / q.target, 1) * 100;
+    return `<div class="dash-quest"><div class="dash-quest-icon ${done ? 'done' : ''}">${done ? UI_ICONS.check : q.icon}</div><div class="dash-quest-text"><div class="dash-quest-title">${sanitizeHTML(q.title)}</div><div class="dash-quest-bar"><div class="dash-quest-fill" style="width:${pctq}%"></div></div></div><span class="tabular" style="font-family:var(--font-mono);font-size:11px;color:var(--color-vapor-3)">${q.current}/${q.target}</span></div>`;
+  }).join('');
 
-  // CTA button
-  $('dashStartBtn').textContent = due > 0 ? 'Start Review (' + due + ' due)' : 'Start Learning';
-}
-
-function renderHeaderBadges() {
-  // Add level + streak to existing header if not present
-  if ($('headerLevel')) return; // already added
-  const hdr = document.querySelector('.header') || document.querySelector('header') || document.querySelector('[class*=header]');
-  if (!hdr) return;
-  const badge = document.createElement('div');
-  badge.id = 'headerLevel';
-  badge.style.cssText = 'display:flex;gap:6px;align-items:center;margin-top:4px';
-  badge.innerHTML = '<span class="level-badge" id="hdrLevel">Lv 1</span><span class="streak-badge" id="hdrStreak"><span class="streak-flame">\u{1F525}</span> <span id="hdrStreakN">0</span></span>';
-  hdr.appendChild(badge);
-}
-
-function updateHeaderBadges() {
-  if ($('hdrLevel')) $('hdrLevel').textContent = 'Lv ' + gamState.level;
-  if ($('hdrStreakN')) $('hdrStreakN').textContent = progress.streak || 0;
+  $('dashStartBtn').textContent = due > 0 ? `Start Review (${due} due)` : 'Continue Learning';
 }
 
 // === ANALYTICS ===
 function openAnalytics() {
-  $('analyticsOverlay').classList.add('active');
-  document.body.classList.add('overlay-open');
+  openOverlay('analyticsOverlay', 'analytics');
   renderAnalytics();
-  trapFocus($('analyticsOverlay'));
 }
-
-function closeAnalytics() {
-  $('analyticsOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
-  releaseFocus($('analyticsOverlay'));
-}
-
 function renderAnalytics() {
-  // Heatmap
   const grid = $('heatmapGrid');
   grid.innerHTML = '';
   const today = new Date();
   for (let i = 89; i >= 0; i--) {
     const d = new Date(today);
     d.setDate(d.getDate() - i);
-    const ds = d.toISOString().slice(0,10);
-    const studied = (progress.wordsStudied && Object.values(progress.wordsStudied).filter(w => w.lastSeen === ds).length) || 0;
+    const ds = d.toISOString().slice(0, 10);
+    const studied = Object.values(progress.wordsStudied || {}).filter(w => w && w.lastSeen === ds).length;
     let level = '';
     if (studied >= 20) level = 'l4';
     else if (studied >= 10) level = 'l3';
@@ -2710,119 +2145,550 @@ function renderAnalytics() {
     else if (studied >= 1) level = 'l1';
     const cell = document.createElement('div');
     cell.className = 'heatmap-cell' + (level ? ' ' + level : '');
-    cell.title = ds + ': ' + studied + ' words';
+    cell.title = `${ds}: ${studied} words`;
     grid.appendChild(cell);
   }
-
-  // Stats
   const studied = Object.keys(progress.wordsStudied || {}).length;
-  const mastered = getMasteredCount();
-  const totalReviews = Object.values(srsData).reduce((s,v) => s + (v.reviewCount||0), 0);
-  $('anTotalStudied').textContent = studied;
-  $('anMastered').textContent = mastered;
-  $('anAvgAccuracy').textContent = progress.quizScores && progress.quizScores.length > 0 ? Math.round(progress.quizScores.reduce((s,q) => s + q.pct, 0) / progress.quizScores.length) + '%' : '0%';
-  $('anLongestStreak').textContent = progress.streak || 0;
-  $('anTotalXP').textContent = gamState.xp;
-  $('anTotalReviews').textContent = totalReviews;
+  const totalReviews = Object.values(srsData).reduce((s, v) => s + (v.reviewCount || 0), 0);
+  $('anTotalStudied').textContent = String(studied);
+  $('anMastered').textContent = String(getMasteredCount());
+  $('anAvgAccuracy').textContent = progress.quizScores.length > 0
+    ? Math.round(progress.quizScores.reduce((s, q) => s + q.pct, 0) / progress.quizScores.length) + '%'
+    : '0%';
+  $('anLongestStreak').textContent = String(Math.max(progress.longestStreak || 0, progress.streak || 0));
+  $('anTotalXP').textContent = String(gamState.xp);
+  $('anTotalReviews').textContent = String(totalReviews);
 
-  // CEFR progress
-  const levels = ['A0','A1','A2','B1','B2'];
-  let chtml = '';
-  levels.forEach(l => {
+  const levels = ['A0', 'A1', 'A2', 'B1', 'B2'];
+  $('anCEFR').innerHTML = levels.map(l => {
     const total = VOCABULARY.filter(w => w.cefr === l).length;
-    const learned = VOCABULARY.filter(w => w.cefr === l && progress.wordsStudied && progress.wordsStudied[w.word]).length;
-    const pct = total > 0 ? Math.round(learned / total * 100) : 0;
-    chtml += '<div style="margin-bottom:8px"><div style="display:flex;justify-content:space-between;font-size:0.8rem"><span>' + l + '</span><span style="color:var(--gray-400)">' + learned + '/' + total + '</span></div><div class="cefr-bar"><div class="cefr-fill" style="width:' + pct + '%"></div></div></div>';
-  });
-  $('anCEFR').innerHTML = chtml;
+    const learned = VOCABULARY.filter(w => w.cefr === l && progress.wordsStudied[w.word]).length;
+    const pct = total > 0 ? Math.round((learned / total) * 100) : 0;
+    return `<div style="margin-bottom:12px"><div style="display:flex;justify-content:space-between;font-size:13px;font-family:var(--font-mono)"><span>${l}</span><span style="color:var(--color-vapor-3)">${learned} / ${total} (${pct}%)</span></div><div class="cefr-bar"><div class="cefr-fill" style="width:${pct}%"></div></div></div>`;
+  }).join('');
 }
 
-// === SETTINGS ===
+// === ADD WORD ===
+let _addTranslateDebounce = null;
+let _addCloseToken = 0;
+function loadCustomWords() {
+  const saved = safeParseJSON(safeGetLocalStorage('customFrenchWords') || '[]', []);
+  saved.forEach(w => VOCABULARY.push(w));
+}
+function saveCustomWord(wordObj) {
+  const saved = safeParseJSON(safeGetLocalStorage('customFrenchWords') || '[]', []);
+  saved.push(wordObj);
+  safeSetLocalStorage('customFrenchWords', JSON.stringify(saved));
+}
+function isDuplicateWord(word) {
+  const lower = word.trim().toLowerCase();
+  return VOCABULARY.some(v => v.word.trim().toLowerCase() === lower);
+}
+function translateFRtoEN(text) {
+  return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=fr&tl=en&dt=t&q=' + encodeURIComponent(text))
+    .then(r => r.json())
+    .then(data => (data && data[0] && data[0][0] && data[0][0][0]) ? data[0][0][0] : '')
+    .catch(() => '');
+}
+function buildAddOverlay() {
+  const container = $('addCategoryOptions');
+  container.innerHTML = '';
+  const cats = [...new Set(VOCABULARY.map(v => v.category))];
+  const allCats = cats.includes('My Words') ? cats : ['My Words', ...cats];
+  allCats.forEach((c, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cat-opt' + (c === 'My Words' || i === 0 ? ' selected' : '');
+    btn.dataset.cat = c;
+    btn.innerHTML = `${getCategorySVG(c)}<span>${sanitizeHTML(c)}</span>`;
+    btn.onclick = () => {
+      container.querySelectorAll('.cat-opt').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+    };
+    container.appendChild(btn);
+  });
+}
+function openAddOverlay() {
+  openOverlay('addOverlay', null);
+  $('addWordInput').value = '';
+  $('addMeaningInput').value = '';
+  $('addNoteInput').value = '';
+  $('autoMeaningBadge').style.display = 'none';
+  $('addExistingHint').style.display = 'none';
+  $('addStatus').textContent = '';
+  $('addStatus').className = '';
+  $('addBtn').disabled = false;
+  buildAddOverlay();
+  buildAccentBar($('addAccentBar'), $('addWordInput'));
+}
+function handleAddWordInput() {
+  const val = $('addWordInput').value.trim();
+  if (!val) {
+    $('addMeaningInput').value = '';
+    $('autoMeaningBadge').style.display = 'none';
+    $('addExistingHint').style.display = 'none';
+    return;
+  }
+  $('addExistingHint').style.display = isDuplicateWord(val) ? 'block' : 'none';
+  clearTimeout(_addTranslateDebounce);
+  _addTranslateDebounce = setTimeout(() => {
+    translateFRtoEN(val).then(meaning => {
+      if (meaning && !$('addMeaningInput').value.trim()) {
+        $('addMeaningInput').value = meaning;
+        $('autoMeaningBadge').style.display = 'inline-flex';
+      }
+    });
+  }, 550);
+}
+function handleAddWord() {
+  const word = $('addWordInput').value.trim();
+  const meaning = $('addMeaningInput').value.trim();
+  const note = $('addNoteInput').value.trim();
+  if (!word) { $('addStatus').textContent = 'Enter a French word first.'; $('addStatus').className = 'error'; return; }
+  if (!meaning) { $('addStatus').textContent = 'Enter the English meaning.'; $('addStatus').className = 'error'; return; }
+  if (isDuplicateWord(word)) { $('addStatus').textContent = 'This word already exists.'; $('addStatus').className = 'error'; return; }
+  const selBtn = $('addCategoryOptions').querySelector('.cat-opt.selected');
+  const selectedCat = selBtn ? selBtn.dataset.cat : 'My Words';
+  const newWord = {
+    word,
+    ipa: '',
+    category: selectedCat,
+    cefr: 'A1',
+    meaning,
+    examples: [`C'est ${word}.`, `J'utilise ${word} tous les jours.`],
+    examples_en: ['', ''],
+    note: note || 'User-added word',
+  };
+  VOCABULARY.push(newWord);
+  saveCustomWord(newWord);
+  renderCategories();
+  selectCategory('All');
+  currentIdx = Math.max(0, filteredVocab.indexOf(newWord));
+  renderWord(0.8);
+  $('addStatus').textContent = 'Added to vocabulary!';
+  $('addStatus').className = 'success';
+  $('addBtn').disabled = true;
+  showToast(`Added "${word}"`);
+  const closeToken = ++_addCloseToken;
+  setTimeout(() => {
+    if (closeToken === _addCloseToken && $('addOverlay') && $('addOverlay').classList.contains('active')) {
+      closeOverlay('addOverlay');
+    }
+  }, 900);
+}
+
+// === SETTINGS, LOOK SWATCHES & BACKUP ===
+function getSettings() {
+  const d = safeGetLocalStorage('appSettings');
+  if (d) {
+    const parsed = safeParseJSON(d, null);
+    if (parsed) return { darkMode: true, soundFx: true, dailyGoal: 20, newCardsPerDay: 20, ttsRate: 1.0, name: 'French Learner', ...parsed };
+  }
+  return { darkMode: true, soundFx: true, dailyGoal: 20, newCardsPerDay: 20, ttsRate: 1.0, name: 'French Learner' };
+}
+function saveSettings(s) { safeSetLocalStorage('appSettings', JSON.stringify(s)); }
+
+function syncLookMotionUI() {
+  const { look, motion } = getSceneSettings();
+  document.querySelectorAll('[data-look]').forEach(el => {
+    if (el.tagName === 'BUTTON') el.classList.toggle('active', el.dataset.look === look);
+  });
+  document.querySelectorAll('[data-motion]').forEach(el => {
+    if (el.tagName === 'BUTTON') el.classList.toggle('active', el.dataset.motion === motion);
+  });
+  const isDark = getSettings().darkMode !== false;
+  const dmBtn = $('settingDarkMode');
+  if (dmBtn) dmBtn.classList.toggle('on', isDark);
+  const sw = $('dockThemeSwitch');
+  if (sw) sw.setAttribute('aria-checked', String(isDark));
+}
+
 function openSettings() {
-  $('settingsOverlay').classList.add('active');
-  document.body.classList.add('overlay-open');
+  openOverlay('settingsOverlay', null);
   const s = getSettings();
   $('settingDailyGoal').value = s.dailyGoal || 20;
   $('settingNewCards').value = s.newCardsPerDay || 20;
-  $('settingTTSRate').value = s.ttsRate || 1.0;
   $('settingName').value = s.name || 'French Learner';
-  const dm = $('settingDarkMode');
-  dm.className = 'settings-toggle' + (s.darkMode ? ' on' : '');
+  $('settingSoundFx').classList.toggle('on', s.soundFx !== false);
+  syncPlaybackRateUI(s.ttsRate || 1.0);
+  syncLookMotionUI();
 }
 
-function closeSettings() {
-  $('settingsOverlay').classList.remove('active');
-  document.body.classList.remove('overlay-open');
+function exportBackup() {
+  const payload = {
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    srsData: safeParseJSON(safeGetLocalStorage('srsData') || '{}', {}),
+    frenchProgress: safeParseJSON(safeGetLocalStorage('frenchProgress') || '{}', {}),
+    gamState: safeParseJSON(safeGetLocalStorage('gamState') || '{}', {}),
+    appSettings: getSettings(),
+    customFrenchWords: safeParseJSON(safeGetLocalStorage('customFrenchWords') || '[]', []),
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `french-mastery-backup-${todayStr()}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  showToast('Backup exported');
 }
 
-function getSettings() {
-  var d = safeGetLocalStorage('appSettings');
-  if (d) {
-    var parsed = safeParseJSON(d, null);
-    if (parsed) return parsed;
+function importBackup(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const data = JSON.parse(String(reader.result));
+      if (data.srsData) safeSetLocalStorage('srsData', JSON.stringify(data.srsData));
+      if (data.frenchProgress) safeSetLocalStorage('frenchProgress', JSON.stringify(data.frenchProgress));
+      if (data.gamState) safeSetLocalStorage('gamState', JSON.stringify(data.gamState));
+      if (data.appSettings) safeSetLocalStorage('appSettings', JSON.stringify(data.appSettings));
+      if (data.customFrenchWords) safeSetLocalStorage('customFrenchWords', JSON.stringify(data.customFrenchWords));
+      showToast('Backup restored — reloading...');
+      setTimeout(() => location.reload(), 650);
+    } catch (e) {
+      showToast('Invalid backup JSON file', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// === SWIPE GESTURE ON MAIN WORD CARD ===
+function initCardSwipe() {
+  const card = $('wordCard');
+  if (!card) return;
+  let sx = 0, sy = 0;
+  card.addEventListener('touchstart', e => {
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+  }, { passive: true });
+  card.addEventListener('touchend', e => {
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+      if (dx < 0) goNextWord();
+      else goPrevWord();
+    }
+  }, { passive: true });
+}
+
+// === EVENT WIRING ===
+function bindUI() {
+  if ($('brandHomeBtn')) $('brandHomeBtn').onclick = () => { closeAllOverlays(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  if ($('btnAtelier')) $('btnAtelier').onclick = () => { closeAllOverlays(); };
+  if ($('btnDash')) $('btnDash').onclick = openDashboard;
+  if ($('btnCourse')) $('btnCourse').onclick = openCourse;
+  if ($('btnFlashcards')) $('btnFlashcards').onclick = openFlashcards;
+  if ($('btnWordBoard')) $('btnWordBoard').onclick = openWordBoard;
+  if ($('btnQuiz')) $('btnQuiz').onclick = openQuiz;
+  if ($('btnAddWord')) $('btnAddWord').onclick = openAddOverlay;
+  if ($('btnTopics')) $('btnTopics').onclick = () => { renderTopicsGrid(); openOverlay('topicsOverlay', null); };
+  if ($('topicsClose')) $('topicsClose').onclick = () => closeOverlay('topicsOverlay');
+
+  if ($('btnPrev')) $('btnPrev').onclick = goPrevWord;
+  if ($('btnNext')) $('btnNext').onclick = goNextWord;
+  if ($('audioBtn')) $('audioBtn').onclick = () => speakWord();
+  if ($('audioSlowBtn')) $('audioSlowBtn').onclick = () => {
+    setPlaybackRate(nextPresetRate(_ttsRate()), { preview: true });
+  };
+  if ($('catScrollLeft')) $('catScrollLeft').onclick = () => scrollCategories(-1);
+  if ($('catScrollRight')) $('catScrollRight').onclick = () => scrollCategories(1);
+  if ($('categoriesBar')) $('categoriesBar').addEventListener('scroll', updateCatArrows, { passive: true });
+  window.addEventListener('resize', updateCatArrows, { passive: true });
+
+  if ($('voiceToggle')) {
+    $('voiceToggle').onclick = () => {
+      const panel = $('voicePanel');
+      const open = panel.classList.toggle('open');
+      $('voiceToggle').setAttribute('aria-expanded', String(open));
+      if (open) setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 60);
+    };
   }
-  return { dailyGoal: 20, newCardsPerDay: 20, ttsRate: 1.0, name: 'French Learner', darkMode: false };
-}
+  if ($('voiceRate')) {
+    $('voiceRate').oninput = () => {
+      setPlaybackRate(parseFloat($('voiceRate').value) || 1.0, { preview: false });
+    };
+  }
 
-function saveSettings(s) {
-  safeSetLocalStorage('appSettings', JSON.stringify(s));
-}
+  // Mobile nav
+  if ($('hamburgerBtn')) $('hamburgerBtn').onclick = toggleHamburger;
+  if ($('navSheetBackdrop')) $('navSheetBackdrop').onclick = closeMobileNav;
 
-function applyDarkMode(on) {
-  document.documentElement.classList.toggle('dark', on);
-  const s = getSettings();
-  s.darkMode = on;
-  saveSettings(s);
-}
+  // Dock buttons & studio popover
+  if ($('dockStudioBtn')) $('dockStudioBtn').onclick = () => toggleDockPopover();
+  if ($('dockPopClose')) $('dockPopClose').onclick = () => toggleDockPopover(false);
+  if ($('dockOpenSettings')) $('dockOpenSettings').onclick = () => { toggleDockPopover(false); openSettings(); };
+  document.querySelectorAll('[data-dock-action]').forEach(btn => {
+    btn.onclick = () => {
+      const act = btn.dataset.dockAction;
+      if (act === 'dashboard') openDashboard();
+      else if (act === 'course') openCourse();
+      else if (act === 'flashcards') openFlashcards();
+      else if (act === 'board') openWordBoard();
+      else if (act === 'quiz') openQuiz();
+    };
+  });
 
-// Settings event handlers
-document.addEventListener('DOMContentLoaded', function() {
-  setTimeout(function() {
+  // Look swatches & motion selectors (both Dock & Settings)
+  document.querySelectorAll('button[data-look]').forEach(btn => {
+    btn.onclick = () => { applySceneSettings({ look: btn.dataset.look }); syncLookMotionUI(); };
+  });
+  document.querySelectorAll('button[data-motion]').forEach(btn => {
+    btn.onclick = () => { applySceneSettings({ motion: btn.dataset.motion }); syncLookMotionUI(); };
+  });
+  const toggleDark = () => {
     const s = getSettings();
-    if (s.darkMode) applyDarkMode(true);
+    s.darkMode = !(s.darkMode !== false);
+    saveSettings(s);
+    applyThemeMode(s.darkMode);
+    syncLookMotionUI();
+  };
+  if ($('dockThemeSwitch')) $('dockThemeSwitch').onclick = toggleDark;
+  if ($('settingDarkMode')) $('settingDarkMode').onclick = toggleDark;
 
-    if ($('settingDarkMode')) $('settingDarkMode').onclick = function() {
-      this.classList.toggle('on');
-      applyDarkMode(this.classList.contains('on'));
+  // Overlay close buttons & backdrop clicks
+  if ($('addOverlayClose')) $('addOverlayClose').onclick = () => closeOverlay('addOverlay');
+  if ($('quizClose')) $('quizClose').onclick = () => closeOverlay('quizOverlay');
+  if ($('wbClose')) $('wbClose').onclick = () => closeOverlay('wbOverlay');
+  if ($('fcClose')) $('fcClose').onclick = () => closeOverlay('flashcardOverlay');
+  if ($('analyticsClose')) $('analyticsClose').onclick = () => closeOverlay('analyticsOverlay');
+  if ($('settingsClose')) $('settingsClose').onclick = () => closeOverlay('settingsOverlay');
+
+  OVERLAY_IDS.forEach(oid => {
+    const el = $(oid);
+    if (!el) return;
+    el.addEventListener('click', e => {
+      if (e.target === el) closeOverlay(oid);
+    });
+  });
+
+  // Add Word
+  if ($('addWordInput')) {
+    $('addWordInput').oninput = handleAddWordInput;
+    $('addWordInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); handleAddWord(); } };
+  }
+  if ($('addMeaningInput')) {
+    $('addMeaningInput').oninput = () => { if ($('autoMeaningBadge')) $('autoMeaningBadge').style.display = 'none'; };
+    $('addMeaningInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); handleAddWord(); } };
+  }
+  if ($('addNoteInput')) {
+    $('addNoteInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); handleAddWord(); } };
+  }
+  if ($('addBtn')) $('addBtn').onclick = handleAddWord;
+
+  // Quiz modes
+  document.querySelectorAll('.quiz-type-card').forEach(card => {
+    card.onclick = () => startQuiz(card.dataset.type);
+  });
+
+  // Word board search & CEFR filter
+  if ($('wbSearch')) $('wbSearch').oninput = renderWordBoard;
+  document.querySelectorAll('#wbCefrFilters .wb-filter-pill').forEach(pill => {
+    pill.onclick = () => {
+      wbCefrFilter = pill.dataset.cefr;
+      document.querySelectorAll('#wbCefrFilters .wb-filter-pill').forEach(p => p.classList.toggle('active', p === pill));
+      renderWordBoard();
     };
-    if ($('settingDailyGoal')) $('settingDailyGoal').onchange = function() {
-      const s = getSettings(); s.dailyGoal = parseInt(this.value) || 20; saveSettings(s);
-      gamState.dailyGoal = s.dailyGoal; saveGamState();
+  });
+
+  // Flashcards
+  if ($('btnStartReview')) $('btnStartReview').onclick = startFCReview;
+  if ($('fcRatingBar')) {
+    $('fcRatingBar').addEventListener('click', e => {
+      const btn = e.target.closest('button[data-q]');
+      if (btn) rateFCCard(parseInt(btn.dataset.q, 10));
+    });
+  }
+  document.addEventListener('click', e => {
+    const fcBtn = e.target.closest('#fcSpeakBtn');
+    if (fcBtn) {
+      if (fcSession.queue[fcSession.idx]) speakWord(fcSession.queue[fcSession.idx].word, null, fcBtn);
+    }
+  });
+
+  // Course
+  if ($('courseSearchInput')) $('courseSearchInput').oninput = () => {
+    courseRenderList();
+  };
+
+  // Dashboard CTAs
+  if ($('dashStartBtn')) $('dashStartBtn').onclick = () => {
+    const due = getDueCount();
+    closeOverlay('dashOverlay');
+    if (due > 0) openFlashcards();
+  };
+  if ($('dashReviewBtn')) $('dashReviewBtn').onclick = () => {
+    closeOverlay('dashOverlay');
+    openFlashcards();
+    if ($('btnStartReview') && !$('btnStartReview').disabled) startFCReview();
+  };
+  if ($('dashQuizBtn')) $('dashQuizBtn').onclick = () => { closeOverlay('dashOverlay'); openQuiz(); };
+  if ($('dashWodSpeak')) $('dashWodSpeak').onclick = () => { const w = getWordOfTheDay(); if (w) speakWord(w.word, null, $('dashWodSpeak')); };
+
+  // Settings controls
+  if ($('settingSoundFx')) {
+    $('settingSoundFx').onclick = function () {
+      const s = getSettings();
+      s.soundFx = !(s.soundFx !== false);
+      saveSettings(s);
+      this.classList.toggle('on', s.soundFx);
+      if (s.soundFx) playCorrectSound();
     };
-    if ($('settingNewCards')) $('settingNewCards').onchange = function() {
-      const s = getSettings(); s.newCardsPerDay = parseInt(this.value) || 20; saveSettings(s);
+  }
+  if ($('settingDailyGoal')) $('settingDailyGoal').onchange = function () {
+    const clamped = Math.max(5, Math.min(200, parseInt(this.value, 10) || 20));
+    this.value = String(clamped);
+    const s = getSettings(); s.dailyGoal = clamped; saveSettings(s);
+    gamState.dailyGoal = clamped; saveGamState();
+    updateStats();
+  };
+  if ($('settingNewCards')) $('settingNewCards').onchange = function () {
+    const clamped = Math.max(5, Math.min(50, parseInt(this.value, 10) || 20));
+    this.value = String(clamped);
+    const s = getSettings(); s.newCardsPerDay = clamped; saveSettings(s);
+    updateStats();
+  };
+  if ($('settingTTSRate')) $('settingTTSRate').onchange = function () {
+    setPlaybackRate(parseFloat(this.value) || 1.0, { preview: false });
+  };
+  if ($('settingName')) {
+    $('settingName').oninput = function () {
+      const s = getSettings(); s.name = this.value.trim() || 'French Learner'; saveSettings(s);
     };
-    if ($('settingTTSRate')) $('settingTTSRate').onchange = function() {
-      const s = getSettings(); s.ttsRate = parseFloat(this.value); saveSettings(s);
-      if ($('voiceRate')) {
-        $('voiceRate').value = String(s.ttsRate);
-        if ($('rateVal')) $('rateVal').textContent = String(s.ttsRate);
+    $('settingName').onchange = function () {
+      const clean = this.value.trim() || 'French Learner';
+      this.value = clean;
+      const s = getSettings(); s.name = clean; saveSettings(s);
+    };
+  }
+  if ($('settingExport')) $('settingExport').onclick = exportBackup;
+  if ($('settingImport')) $('settingImport').onclick = () => $('settingImportFile').click();
+  if ($('settingImportFile')) $('settingImportFile').onchange = function () {
+    if (this.files && this.files[0]) importBackup(this.files[0]);
+    this.value = '';
+  };
+  if ($('settingReset')) $('settingReset').onclick = () => {
+    if (confirm('Reset ALL progress? This cannot be undone.')) {
+      ['srsData', 'frenchProgress', 'gamState', 'appSettings', 'customFrenchWords', 'errorLog', 'coroq:scene-settings'].forEach(k => localStorage.removeItem(k));
+      location.reload();
+    }
+  };
+
+  // Delegated data-action clicks
+  document.addEventListener('click', e => {
+    const el = e.target.closest('[data-action]');
+    if (el) {
+      const action = el.dataset.action;
+      if (action === 'open-dashboard') openDashboard();
+      else if (action === 'open-course') openCourse();
+      else if (action === 'open-flashcards') openFlashcards();
+      else if (action === 'open-word-board') openWordBoard();
+      else if (action === 'open-quiz') openQuiz();
+      else if (action === 'open-analytics') openAnalytics();
+      else if (action === 'open-add-word') openAddOverlay();
+      else if (action === 'open-settings') openSettings();
+      else if (action === 'close-course') closeOverlay('courseOverlay');
+      else if (action === 'close-dashboard') closeOverlay('dashOverlay');
+      else if (action === 'close-analytics' && e.target === el) closeOverlay('analyticsOverlay');
+      else if (action === 'close-settings' && e.target === el) closeOverlay('settingsOverlay');
+      return;
+    }
+    const levelPill = e.target.closest('.course-level-pill');
+    if (levelPill) courseFilterLevel(levelPill.dataset.level);
+
+    // Close dock popover when clicking outside
+    const pop = $('dockPopover');
+    const studioBtn = $('dockStudioBtn');
+    if (pop && pop.classList.contains('open') && !pop.contains(e.target) && (!studioBtn || !studioBtn.contains(e.target))) {
+      toggleDockPopover(false);
+    }
+  });
+
+  // Unified Keyboard Shortcuts
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (closeTopOverlay()) e.preventDefault();
+      return;
+    }
+    const tag = e.target && e.target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    // Flashcard active shortcuts
+    if ($('flashcardOverlay') && $('flashcardOverlay').classList.contains('active') && $('fcActive').style.display !== 'none') {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flipFCCard(); return; }
+      const inner = $('fcCardInner');
+      if (inner && inner.classList.contains('flipped')) {
+        const keyMap = { '1': 0, '2': 2, '3': 3, '4': 4, '5': 5 };
+        if (keyMap[e.key] !== undefined) { e.preventDefault(); rateFCCard(keyMap[e.key]); return; }
       }
-    };
-    if ($('voiceRate')) $('voiceRate').onchange = function() {
-      const s = getSettings(); s.ttsRate = parseFloat(this.value); saveSettings(s);
-      if ($('settingTTSRate')) $('settingTTSRate').value = String(s.ttsRate);
-    };
-    if ($('settingName')) $('settingName').onchange = function() {
-      const s = getSettings(); s.name = this.value; saveSettings(s);
-    };
-    if ($('settingReset')) $('settingReset').onclick = function() {
-      if (confirm('Reset ALL progress? This cannot be undone.')) {
-        ['srsData', 'frenchProgress', 'gamState', 'appSettings', 'customFrenchWords', 'errorLog'].forEach(function(k) { localStorage.removeItem(k); });
-        location.reload();
+      return;
+    }
+
+    // Quiz active shortcuts
+    if ($('quizOverlay') && $('quizOverlay').classList.contains('active') && quizState) {
+      if (!quizState.answered && ['1', '2', '3', '4'].includes(e.key)) {
+        const opt = document.querySelector(`.mc-option[data-mc-key="${e.key}"]`);
+        if (opt && !opt.disabled && !opt.classList.contains('locked')) { e.preventDefault(); opt.click(); return; }
       }
-    };
-    if ($('settingsClose')) $('settingsClose').onclick = closeSettings;
-    if ($('settingsOverlay')) $('settingsOverlay').onclick = function(e) { if (e.target === this) closeSettings(); };
-    if ($('analyticsClose')) $('analyticsClose').onclick = closeAnalytics;
-    if ($('dashStartBtn')) $('dashStartBtn').onclick = function() { closeDashboard(); openFlashcards(); };
-    if ($('dashReviewBtn')) $('dashReviewBtn').onclick = function() { closeDashboard(); openFlashcards(); };
-    if ($('dashQuizBtn')) $('dashQuizBtn').onclick = function() { closeDashboard(); openQuiz(); };
-    if ($('dashWodSpeak')) $('dashWodSpeak').onclick = function() { var w = getWordOfTheDay(); speakWord(w.word); };
+      if (quizState.answered && e.key === 'Enter' && $('quizNextBtn')) {
+        e.preventDefault();
+        $('quizNextBtn').click();
+        return;
+      }
+      return;
+    }
 
-    renderHeaderBadges();
-    updateHeaderBadges();
-    loadGamState();
-  }, 100);
-});
+    // Don't hijack navigation when another overlay is open
+    if (OVERLAY_IDS.some(oid => $(oid) && $(oid).classList.contains('active'))) return;
 
+    switch (e.key) {
+      case 'ArrowLeft': e.preventDefault(); goPrevWord(); break;
+      case 'ArrowRight': e.preventDefault(); goNextWord(); break;
+      case ' ': e.preventDefault(); speakWord(); break;
+      case 'f': case 'F': openFlashcards(); break;
+      case 'q': case 'Q': openQuiz(); break;
+      case 'a': case 'A': openAddOverlay(); break;
+    }
+  });
+}
+
+// === BOOT ===
+let _bootStarted = false;
+function _boot() {
+  if (_bootStarted) return;
+  _bootStarted = true;
+  VOCABULARY = Array.isArray(vocabularyData) ? [...vocabularyData] : [];
+  COURSE_CHAPTERS = Array.isArray(courseChaptersData) ? courseChaptersData : [];
+  COURSE_EXERCISES = new Map();
+  if (Array.isArray(courseExercisesData)) {
+    courseExercisesData.forEach(item => {
+      COURSE_EXERCISES.set(item.chapter, Array.isArray(item.exercises) ? item.exercises : []);
+    });
+  }
+
+  const s = getSettings();
+  applyThemeMode(s.darkMode !== false);
+  syncPlaybackRateUI(s.ttsRate || 1.0);
+
+  loadCustomWords();
+  loadSRS();
+  loadProgress();
+  loadGamState();
+  bindUI();
+  initCardSwipe();
+  initCoroqFX();
+  syncLookMotionUI();
+  filterWords();
+  renderCategories();
+  renderWord(0);
+  updateStats();
+}
+
+export function initApp() {
+  _boot();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', _boot);
+} else {
+  _boot();
+}

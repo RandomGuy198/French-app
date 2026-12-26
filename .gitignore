@@ -2,9 +2,12 @@ node_modules/
 dist/
 audio-cache/
 src/data/lessons.js
-src/data/vocabulary.js
 src/data/cards.js
 *.json
 !package.json
+!package-lock.json
 !src/data/audio-map.json
+!src/data/vocabulary.json
+!src/data/course-chapters.json
+!src/data/course-exercises.json
 .smoke-profile/

@@ -1,139 +1,402 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark" data-motion="full">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>French Mastery</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Literata:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#14100d">
+<title>French Mastery — Studio</title>
 </head>
 <body>
+<a href="#main" class="sr-only-focusable pill" style="position:fixed;top:12px;left:12px;z-index:2000">Skip to content</a>
 
-<div class="header" style="position:relative">
-  <h1 style="cursor:pointer">🇫🇷 French</h1>
-  <div class="hamburger-btn" id="hamburgerBtn" aria-label="Menu">
-    <span class="bar"></span>
-    <span class="bar"></span>
-    <span class="bar"></span>
-  </div>
-  <div class="hamburger-dropdown" id="hamburgerDropdown">
-    <button class="hamburger-item" data-action="open-dashboard">🏠 Home</button>
-    <button class="hamburger-item hamburger-item-course" data-action="open-course">📖 Course</button>
-    <button class="hamburger-item" data-action="open-flashcards">📇 Study</button>
-    <button class="hamburger-item" data-action="open-word-board">📋 Board</button>
-    <button class="hamburger-item" data-action="open-quiz">🎯 Quiz</button>
-    <button class="hamburger-item" data-action="open-analytics">📊 Stats</button>
-    <button class="hamburger-item" data-action="open-add-word">➕ Add Word</button>
-    <button class="hamburger-item" data-action="open-settings" type="button">⚙️ Settings</button>
-  </div>
-  <div class="header-actions">
-    <button class="btn btn-ghost" id="btnDash" title="Home Dashboard">🏠</button>
-    <button class="btn btn-ghost" id="btnFlashcards" title="Flashcards (F)">📇 Study</button>
-    <button class="btn btn-ghost" id="btnWordBoard" title="Word Board">📋 Board</button>
-    <button class="btn btn-course" id="btnCourse" title="French Course">📖 Course</button>
-    <button class="btn btn-primary" id="btnQuiz">🎯 Quiz</button>
-    <button class="btn btn-ghost" data-action="open-analytics" title="Stats">📊</button>
-    <button class="btn btn-ghost" id="btnAddWord" title="Add new word (A)" style="font-size:1.2em;min-width:40px">+</button>
-  </div>
+<!-- Atmospheric Coroq Backdrop -->
+<div class="scene-backdrop" aria-hidden="true">
+  <div class="scene-backdrop-photo"></div>
+  <div class="scene-backdrop-glow"></div>
+  <canvas id="ambientParticles"></canvas>
+  <div class="scene-backdrop-vignette"></div>
 </div>
 
-  <div class="categories-wrap">
-  <div class="categories-bar" id="categoriesBar"></div>
-</div>
+<!-- Mobile Nav Sheet Backdrop -->
+<div class="nav-sheet-backdrop" id="navSheetBackdrop" aria-hidden="true"></div>
 
-<div class="main" id="main">
-  <div class="word-counter" id="wordCounter">Word 1 of 1</div>
+<!-- Top Condensing Navigation -->
+<header class="nav" id="topNav">
+  <div class="nav-scrim" aria-hidden="true"></div>
+  <nav class="nav-bar" aria-label="Primary navigation">
+    <span class="glass capsule nav-plate" data-refract aria-hidden="true"></span>
 
-  <!-- Progress Stats Bar -->
-  <div class="stats-bar" id="statsBar">
-    <div class="stat-item">
-      <span class="stat-icon">🔥</span>
-      <span class="stat-val" id="statStreak">0</span>
-      <span class="stat-label">streak</span>
-    </div>
-    <div class="stat-item">
-      <span class="stat-icon">📚</span>
-      <span class="stat-val" id="statWords">0</span>
-      <span class="stat-label">studied</span>
-    </div>
-    <div class="stat-item">
-      <span class="stat-icon">🎯</span>
-      <span class="stat-val" id="statQuizzes">0</span>
-      <span class="stat-label">quizzes</span>
-    </div>
-    <div class="stat-item">
-      <span class="stat-icon">⭐</span>
-      <span class="stat-val" id="statMastered">0</span>
-      <span class="stat-label">mastered</span>
-    </div>
-  </div>
-
-  <div class="word-card" id="wordCard">
-    <div class="word-image" id="wordImage"></div>
-    <div class="category-badge" id="catBadge"></div>
-    <div class="word-main" id="wordMain"></div>
-    <div class="word-ipa" id="wordIpa"></div>
-    <div class="word-meaning" id="wordMeaning"></div>
-    <div class="word-note" id="wordNote"></div>
-
-    <button class="audio-btn" id="audioBtn" title="Play pronunciation (Space)">
-      🔊
-      <span class="ring"></span>
-      <span class="ring"></span>
-      <span class="ring"></span>
+    <button class="nav-logo mark-host" id="brandHomeBtn" type="button" data-hover-intent aria-label="French Mastery Home">
+      <svg class="nav-mark" viewBox="0 0 48 48" width="26" height="26" aria-hidden="true" focusable="false">
+        <path class="nav-ring" d="M36.5 3.51A24 24 0 1 0 22.4 47.95L26.26 35.78A12 12 0 1 1 32.64 15.67Z"/>
+        <path class="nav-drip mark-drip" d="M39.93 12.53L45.65 30.56A6 6 0 1 1 34.21 30.56Z"/>
+        <path class="nav-drop mark-drop" d="M39.93 12.53L45.65 30.56A6 6 0 1 1 34.21 30.56Z"/>
+      </svg>
+      <span class="nav-brand-text">
+        <span class="wordmark nav-word">FRENCH</span>
+        <span class="nav-subword">Mastery Studio</span>
+      </span>
     </button>
 
-    <div class="examples" id="examplesSection">
-      <h4>Examples</h4>
-      <div id="examplesList"></div>
+    <div class="nav-links" role="tablist" aria-label="Workspaces">
+      <span class="nav-indicator" aria-hidden="true"></span>
+      <ul>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="atelier" id="btnAtelier">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path class="dk-live" d="M8 9h8M8 13h5"/></svg>
+            <span>Atelier</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="dashboard" id="btnDash">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/><path class="dk-live" d="M9 15h6"/></svg>
+            <span>Dashboard</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="course" id="btnCourse">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path class="dk-live" d="M9 7h7M9 11h5"/></svg>
+            <span>Course</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="study" id="btnFlashcards">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="13" rx="2.5"/><path class="dk-live" d="M7 6V4.5A2 2 0 0 1 9 2.5h10a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/></svg>
+            <span>Study</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="board" id="btnWordBoard">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path class="dk-live" d="M14 17.5h7M17.5 14v7"/></svg>
+            <span>Lexicon</span>
+          </button>
+        </li>
+        <li>
+          <button class="nav-link" type="button" data-nav-key="analytics" data-action="open-analytics">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18"/><path d="M7 16v-5"/><path class="dk-live" d="M12 16V6"/><path d="M17 16v-8"/></svg>
+            <span>Stats</span>
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <div class="nav-end">
+      <div class="header-telemetry" id="headerLevel" aria-live="polite">
+        <span class="level-badge" id="hdrLevel">Lv 1</span>
+        <span class="streak-badge zero" id="hdrStreak">
+          <span class="streak-flame"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22c4.4 0 8-3.4 8-7.7 0-4.2-3.4-6.9-5.4-10.3-.5 2.4-2.1 3.7-3.4 4.5C10.5 6.3 9.7 4 9.5 2 6.4 4.6 4 9 4 14.3 4 18.6 7.6 22 12 22z"/></svg></span>
+          <span id="hdrStreakN">0</span>
+        </span>
+      </div>
+      <button class="nav-icon-btn" id="btnAddWord" type="button" title="Add word (A)" aria-label="Add new word">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="pour nav-cta" id="btnQuiz" type="button" data-hover-intent aria-label="Open Quiz">
+        <span class="pour-fill" aria-hidden="true"><span class="pour-liquid"><span class="pour-swell"></span><span class="pour-front"></span></span></span>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/></svg>
+        <span class="nav-cta-label">Quiz</span>
+      </button>
+      <button class="nav-toggle" id="hamburgerBtn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="hamburgerDropdown">
+        <span class="nav-toggle-bar"></span>
+        <span class="nav-toggle-bar"></span>
+      </button>
+    </div>
+
+    <div class="glass nav-sheet" id="hamburgerDropdown" role="menu">
+      <div class="nav-sheet-grid">
+        <button class="hamburger-item" type="button" data-action="open-dashboard">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Dashboard</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-course">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          <span>Course</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-flashcards">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="13" rx="2.5"/><path d="M7 6V4.5A2 2 0 0 1 9 2.5h10a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/></svg>
+          <span>Study</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-word-board">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1.5"/><rect x="14" y="4" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 17.5h7M17.5 14v7"/></svg>
+          <span>Lexicon</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-quiz">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+          <span>Quiz</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-analytics">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M7 16v-5M12 16V6M17 16v-8"/></svg>
+          <span>Stats</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-add-word">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span>Add Word</span>
+        </button>
+        <button class="hamburger-item" type="button" data-action="open-settings">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<!-- Main Atelier Stage -->
+<main class="main" id="main" tabindex="-1">
+  <!-- Scrollable Category Filter Capsule -->
+  <div class="categories-wrap" aria-label="Vocabulary categories">
+    <button class="cat-arrow cat-arrow-left" id="catScrollLeft" type="button" aria-label="Scroll categories left">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
+    <div class="categories-bar" id="categoriesBar"></div>
+    <button class="cat-arrow cat-arrow-right" id="catScrollRight" type="button" aria-label="Scroll categories right">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
+    <button class="topics-trigger" id="btnTopics" type="button" title="Browse all topics" aria-label="Browse all topics">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+      <span>Topics</span>
+    </button>
+  </div>
+
+  <!-- Meta Row & 4 Telemetry Cards -->
+  <div class="atelier-meta-row">
+    <div class="word-counter tabular" id="wordCounter">Word 1 of 1</div>
+    <span class="tag" id="activeCatTag">All Categories</span>
+  </div>
+
+  <div class="stats-bar" id="statsBar">
+    <div class="stat-item">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c4.4 0 8-3.4 8-7.7 0-4.2-3.4-6.9-5.4-10.3-.5 2.4-2.1 3.7-3.4 4.5C10.5 6.3 9.7 4 9.5 2 6.4 4.6 4 9 4 14.3 4 18.6 7.6 22 12 22z"/></svg>
+      </span>
+      <span class="stat-copy">
+        <span class="stat-val" id="statStreak">0</span>
+        <span class="stat-label">Streak</span>
+      </span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5a2 2 0 0 1 2-2h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 5a2 2 0 0 0-2-2h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h9z"/></svg>
+      </span>
+      <span class="stat-copy">
+        <span class="stat-val" id="statWords">0</span>
+        <span class="stat-label">Studied</span>
+      </span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1.2"/></svg>
+      </span>
+      <span class="stat-copy">
+        <span class="stat-val" id="statQuizzes">0</span>
+        <span class="stat-label">Quizzes</span>
+      </span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2.5 15 8.6 21.7 9.6 16.8 14.3 18 21 12 17.8 6 21 7.2 14.3 2.3 9.6 9 8.6 12 2.5"/></svg>
+      </span>
+      <span class="stat-copy">
+        <span class="stat-val" id="statMastered">0</span>
+        <span class="stat-label">Mastered</span>
+      </span>
     </div>
   </div>
 
-  <div class="nav-bar">
-    <button class="nav-btn" id="btnPrev" title="Previous (←)">◀</button>
+  <!-- Editorial Word Card Stage -->
+  <article class="word-card glass" id="wordCard" data-hover-intent>
+    <div class="word-visual-col">
+      <div class="word-image" id="wordImage"></div>
+      <div class="word-badges-row">
+        <span class="category-badge" id="catBadge"></span>
+        <span class="tag tag-accent" id="cefrBadge">A1</span>
+        <span class="tag" id="srsBadge">New</span>
+      </div>
+      <div class="word-audio-dock">
+        <button class="pb" id="audioBtn" type="button" title="Play pronunciation (Space)" aria-label="Play pronunciation">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>
+          <span class="pb-words">
+            <span class="pb-label">Listen</span>
+            <span class="pb-sub">Space to play</span>
+          </span>
+          <span class="ring" aria-hidden="true"></span>
+          <span class="ring" aria-hidden="true"></span>
+          <span class="ring" aria-hidden="true"></span>
+        </button>
+        <button class="btn btn-outline word-audio-slow" id="audioSlowBtn" type="button" title="Playback speed (click to cycle)" aria-label="Playback speed 1.0x">1.0&times;</button>
+      </div>
+    </div>
+
+    <div class="word-content-col">
+      <div class="word-main" id="wordMain">Bonjour</div>
+      <div class="word-ipa" id="wordIpa"></div>
+      <div class="word-meaning" id="wordMeaning"></div>
+      <div class="word-note" id="wordNote"></div>
+
+      <div class="examples" id="examplesSection">
+        <h4>Examples</h4>
+        <div id="examplesList"></div>
+      </div>
+    </div>
+  </article>
+
+  <!-- Molten Progress Navigation Bar -->
+  <div class="nav-bar-stage">
+    <button class="nav-btn" id="btnPrev" type="button" title="Previous word (Left Arrow)" aria-label="Previous word">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+    </button>
     <div class="progress-wrap">
       <div class="progress-bar-bg">
         <div class="progress-bar-fill" id="mainProgress" style="width:0%"></div>
       </div>
     </div>
-    <button class="nav-btn" id="btnNext" title="Next (→)">▶</button>
+    <button class="nav-btn" id="btnNext" type="button" title="Next word (Right Arrow)" aria-label="Next word">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+    </button>
   </div>
 
-  <div class="shortcuts-hint">
-    <kbd>←</kbd><kbd>→</kbd> navigate &nbsp;
-    <kbd>Space</kbd> play audio &nbsp;
-    <kbd>Q</kbd> quiz &nbsp;
-    <kbd>A</kbd> add word
+  <!-- Beveled Keycap Shortcut Hint -->
+  <div class="shortcuts-hint" aria-hidden="true">
+    <span><kbd>&larr;</kbd><kbd>&rarr;</kbd> navigate</span>
+    <span><kbd>Space</kbd> listen</span>
+    <span><kbd>F</kbd> flashcards</span>
+    <span><kbd>Q</kbd> quiz</span>
+    <span><kbd>A</kbd> add word</span>
+    <span><kbd>Esc</kbd> close</span>
   </div>
 
-  <!-- Voice Settings -->
+  <!-- Collapsible Inline Voice Settings -->
   <div class="voice-settings">
-    <button class="voice-toggle" id="voiceToggle">
-      🔧 Voice Settings
-      <span id="voiceArrow">▶</span>
+    <button class="voice-toggle" id="voiceToggle" type="button" aria-expanded="false" aria-controls="voicePanel">
+      <span class="voice-toggle-left">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle class="dk-live" cx="9" cy="6" r="2"/><circle class="dk-live" cx="15" cy="12" r="2"/><circle class="dk-live" cx="11" cy="18" r="2"/></svg>
+        <span>Voice &amp; Speech Controls</span>
+      </span>
+      <span id="voiceArrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </span>
     </button>
     <div class="voice-panel" id="voicePanel">
-      <label>Voice</label>
-      <select id="voiceSelect"></select>
-      <label>Rate</label>
-      <input type="range" id="voiceRate" min="0.5" max="1.2" step="0.05" value="1.0">
-      <div class="rate-display">Rate: <span id="rateVal">1.0</span></div>
+      <div class="voice-field">
+        <label for="voiceSelect">French Fallback Voice</label>
+        <select id="voiceSelect"></select>
+      </div>
+      <div class="voice-field">
+        <label for="voiceRate">Playback Rate <span class="rate-display" id="rateVal">1.0&times;</span></label>
+        <input type="range" id="voiceRate" min="0.5" max="1.2" step="0.05" value="1.0">
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Floating Coroq Spirit-Level Dock -->
+<aside class="dock" aria-label="Quick tools dock">
+  <div class="dock-popover" id="dockPopover" role="dialog" aria-label="Appearance and Audio Studio">
+    <div class="dock-pop-head">
+      <span class="dock-pop-title">Atelier Studio</span>
+      <button class="analytics-close" id="dockPopClose" type="button" aria-label="Close studio panel">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="dock-pop-body">
+      <div class="dock-set">
+        <span class="dock-set-label">Metallic Finish</span>
+        <div class="dock-set-options" id="dockLookOptions">
+          <button class="dock-opt active" type="button" data-look="copper"><span class="dock-swatch" data-look="copper"></span>Copper</button>
+          <button class="dock-opt" type="button" data-look="brass"><span class="dock-swatch" data-look="brass"></span>Brass</button>
+          <button class="dock-opt" type="button" data-look="silver"><span class="dock-swatch" data-look="silver"></span>Silver</button>
+          <button class="dock-opt" type="button" data-look="verdigris"><span class="dock-swatch" data-look="verdigris"></span>Verdigris</button>
+        </div>
+      </div>
+
+      <div class="dock-set">
+        <span class="dock-set-label">Atmosphere Motion</span>
+        <div class="dock-set-options" id="dockMotionOptions">
+          <button class="dock-opt active" type="button" data-motion="full">Full</button>
+          <button class="dock-opt" type="button" data-motion="reduced">Reduced</button>
+          <button class="dock-opt" type="button" data-motion="paused">Paused</button>
+        </div>
+      </div>
+
+      <div class="dock-set">
+        <button class="scene-switch-button" id="dockThemeSwitch" type="button" role="switch" aria-checked="true">
+          <span>Dark Soot Mode</span>
+          <span class="scene-switch-track"><span class="scene-switch-knob"></span></span>
+        </button>
+      </div>
+
+      <div class="dock-voice-row">
+        <button class="btn btn-outline" id="dockOpenSettings" type="button">Full Settings &amp; Backup</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="glass dock-surface" data-refract>
+    <div class="dock-underlay" aria-hidden="true">
+      <span class="dock-level" id="dockLevel">
+        <span class="dock-level-spirit"></span>
+        <span class="dock-level-front"></span>
+      </span>
+    </div>
+    <div class="dock-toolbar" role="toolbar" aria-label="Workspace actions">
+      <button class="md-trigger" type="button" data-hover-intent data-dock-action="dashboard" aria-label="Dashboard">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/><path class="dk-live" d="M9 15h6"/></svg>
+        <span class="md-name">Home</span>
+      </button>
+      <button class="md-trigger" type="button" data-hover-intent data-dock-action="course" aria-label="Course">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path class="dk-live" d="M9 7h7"/></svg>
+        <span class="md-name">Course</span>
+      </button>
+      <button class="md-trigger" type="button" data-hover-intent data-dock-action="flashcards" aria-label="Flashcard Review">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="14" height="13" rx="2.5"/><path class="dk-live" d="M7 6V4.5A2 2 0 0 1 9 2.5h10a2 2 0 0 1 2 2V15a2 2 0 0 1-2 2h-2"/></svg>
+        <span class="md-name">Study</span>
+        <span class="md-badge tabular" id="dockDueBadge" hidden>0</span>
+      </button>
+      <button class="md-trigger" type="button" data-hover-intent data-dock-action="board" aria-label="Lexicon Search">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path class="dk-live" d="m20 20-3.5-3.5"/></svg>
+        <span class="md-name">Search</span>
+      </button>
+      <button class="md-trigger" type="button" data-hover-intent data-dock-action="quiz" aria-label="Quiz">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="dk-live" cx="12" cy="12" r="4.5"/></svg>
+        <span class="md-name">Quiz</span>
+      </button>
+      <span class="dock-sep" aria-hidden="true"></span>
+      <button class="md-trigger" type="button" id="dockStudioBtn" data-hover-intent aria-label="Appearance and settings" aria-expanded="false" aria-controls="dockPopover">
+        <svg class="icon dk-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/><circle class="dk-live" cx="9" cy="6" r="2"/><circle class="dk-live" cx="15" cy="12" r="2"/><circle class="dk-live" cx="11" cy="18" r="2"/></svg>
+        <span class="md-name">Look</span>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<!-- Topics Quick Picker Overlay -->
+<div class="overlay" id="topicsOverlay" role="dialog" aria-modal="true" aria-label="Browse All Topics">
+  <div class="overlay-content">
+    <div class="analytics-header">
+      <div class="analytics-title">All Vocabulary Topics</div>
+      <button class="analytics-close" id="topicsClose" type="button" aria-label="Close topics">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="sheet-scroll">
+      <div class="topics-grid" id="topicsGrid"></div>
     </div>
   </div>
 </div>
 
 <!-- Add Word Overlay -->
 <div class="overlay" id="addOverlay" role="dialog" aria-modal="true" aria-label="Add Word">
-  <div class="overlay-content" id="addPanel" style="position:relative">
-    <button class="quiz-close" id="addOverlayClose" type="button" style="position:absolute;top:8px;right:8px;font-size:1.2rem;width:44px;height:44px;min-width:44px;background:var(--gray-100);border:1px solid var(--gray-200);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--gray-600);z-index:2">✕</button>
-    <div class="add-handle"></div>
+  <div class="overlay-content" id="addPanel">
+    <button class="quiz-close" id="addOverlayClose" type="button" aria-label="Close add word">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
     <h3>Add New Word or Sentence</h3>
-    <p class="add-sub">Type a French word/sentence — the app fills in the rest automatically.</p>
+    <p class="add-sub">Enter a French word or phrase — meaning auto-translates when online.</p>
 
     <div class="add-field">
-      <label>French Word / Sentence</label>
+      <label for="addWordInput">French Word / Sentence</label>
       <input type="text" id="addWordInput" placeholder="e.g. Je suis fatigué" autocomplete="off">
+      <div class="accent-bar" id="addAccentBar" aria-label="French accent keys"></div>
       <div class="add-existing-hint" id="addExistingHint">This word already exists in your vocabulary.</div>
     </div>
 
@@ -143,54 +406,62 @@
     </div>
 
     <div class="add-field">
-      <label>English Meaning <span class="add-auto-badge" id="autoMeaningBadge" style="display:none">AUTO</span></label>
+      <label for="addMeaningInput">English Meaning <span class="add-auto-badge" id="autoMeaningBadge" style="display:none">AUTO</span></label>
       <input type="text" id="addMeaningInput" placeholder="Auto-translated, or type your own">
     </div>
 
     <div class="add-field">
-      <label>Note (optional)</label>
-      <input type="text" id="addNoteInput" placeholder="Your personal note or memory trick">
+      <label for="addNoteInput">Note (optional)</label>
+      <input type="text" id="addNoteInput" placeholder="Your personal memory hook">
     </div>
 
-    <button id="addBtn">+ Add to Vocabulary</button>
+    <button id="addBtn" type="button">Add to Vocabulary</button>
     <div id="addStatus" aria-live="assertive"></div>
-    <div class="add-quick-hint">Press <kbd>A</kbd> to open · <kbd>Esc</kbd> to close</div>
+    <div class="add-quick-hint">Press <kbd>A</kbd> to open &middot; <kbd>Esc</kbd> to close</div>
   </div>
 </div>
 
 <!-- Quiz Overlay -->
 <div class="overlay" id="quizOverlay" role="dialog" aria-modal="true" aria-label="Quiz">
-  <div class="overlay-content" style="position:relative">
-    <button class="quiz-close" id="quizClose" type="button">✕</button>
+  <div class="overlay-content">
+    <button class="quiz-close" id="quizClose" type="button" aria-label="Close quiz">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
     <div id="quizStart" class="quiz-start">
-      <h2>🎯 Quiz Mode</h2>
-      <p>Test your French vocabulary</p>
+      <span class="eyebrow">Training Modes</span>
+      <h2>Quiz Studio</h2>
+      <p>Six focused drills across your 2,580-word lexicon.</p>
       <div class="quiz-types">
-        <div class="quiz-type-card" data-type="listen">
-          <div class="icon">🎧</div>
-          <div class="label">Listen & Type</div>
-          <div class="desc">Hear it, write it</div>
-        </div>
-        <div class="quiz-type-card" data-type="fr2en">
-          <div class="icon">🇫🇷→🇬🇧</div>
-          <div class="label">French → English</div>
-          <div class="desc">Translate to English</div>
-        </div>
-        <div class="quiz-type-card" data-type="en2fr">
-          <div class="icon">🇬🇧→🇫🇷</div>
-          <div class="label">English → French</div>
-          <div class="desc">Translate to French</div>
-        </div>
-        <div class="quiz-type-card" data-type="mc">
-          <div class="icon">🔘</div>
-          <div class="label">Multiple Choice</div>
-          <div class="desc">Pick the right answer</div>
-        </div>
+        <button class="quiz-type-card" type="button" data-type="listen">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path class="dk-live" d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></span>
+          <span><span class="label" style="display:block">Listen &amp; Type</span><span class="desc" style="display:block">Hear it, spell it with accents</span></span>
+        </button>
+        <button class="quiz-type-card" type="button" data-type="fr2en">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></span>
+          <span><span class="label" style="display:block">French &rarr; English</span><span class="desc" style="display:block">Translate into English</span></span>
+        </button>
+        <button class="quiz-type-card" type="button" data-type="en2fr">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg></span>
+          <span><span class="label" style="display:block">English &rarr; French</span><span class="desc" style="display:block">Recall the French word</span></span>
+        </button>
+        <button class="quiz-type-card" type="button" data-type="mc">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle class="dk-live" cx="12" cy="12" r="4.5"/></svg></span>
+          <span><span class="label" style="display:block">Multiple Choice</span><span class="desc" style="display:block">Mixed rapid recognition</span></span>
+        </button>
+        <button class="quiz-type-card" type="button" data-type="timed">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="dk-live" d="M12 7v5l3 2"/></svg></span>
+          <span><span class="label" style="display:block">Timed Sprint (60s)</span><span class="desc" style="display:block">High-speed 20-card blitz</span></span>
+        </button>
+        <button class="quiz-type-card" type="button" data-type="speak">
+          <span class="quiz-type-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path class="dk-live" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3M8 22h8"/></svg></span>
+          <span><span class="label" style="display:block">Speaking Drill</span><span class="desc" style="display:block">Pronounce aloud (fr-FR)</span></span>
+        </button>
       </div>
     </div>
     <div id="quizActive" class="quiz-active" style="display:none">
       <div class="quiz-header">
         <span id="qCount"></span>
+        <span id="qTimer"></span>
         <span id="qStreak" class="streak"></span>
         <span id="qScore" class="score"></span>
       </div>
@@ -200,18 +471,29 @@
       <div class="quiz-prompt" id="qPrompt"></div>
       <div id="qInputArea"></div>
       <div class="quiz-feedback" id="qFeedback" aria-live="polite"></div>
-      <div class="quiz-hint" id="qHint">Press Enter to check</div>
+      <div class="quiz-hint" id="qHint">Press 1–4 for options or Enter to check</div>
     </div>
     <div id="quizEnd" class="quiz-end" style="display:none"></div>
   </div>
 </div>
 
-<!-- Word Board Overlay -->
+<!-- Word Board / Lexicon Overlay -->
 <div class="overlay" id="wbOverlay" role="dialog" aria-modal="true" aria-label="Word Board">
-  <div class="overlay-content" style="position:relative">
-    <button class="quiz-close" id="wbClose" type="button">✕</button>
-    <div class="wb-search">
-      <input type="text" id="wbSearch" placeholder="Search words...">
+  <div class="overlay-content" style="width:min(100%, 880px);height:min(88dvh, 820px)">
+    <button class="quiz-close" id="wbClose" type="button" aria-label="Close lexicon">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div class="wb-controls">
+      <input type="search" class="wb-search-input" id="wbSearch" placeholder="Search French or English words..." autocomplete="off">
+      <div class="wb-filters-row" id="wbCefrFilters">
+        <button class="wb-filter-pill active" type="button" data-cefr="all">All</button>
+        <button class="wb-filter-pill" type="button" data-cefr="A0">A0</button>
+        <button class="wb-filter-pill" type="button" data-cefr="A1">A1</button>
+        <button class="wb-filter-pill" type="button" data-cefr="A2">A2</button>
+        <button class="wb-filter-pill" type="button" data-cefr="B1">B1</button>
+        <button class="wb-filter-pill" type="button" data-cefr="B2">B2</button>
+        <span class="wb-count tabular" id="wbCount">0 words</span>
+      </div>
     </div>
     <div class="wb-body" id="wbBody"></div>
   </div>
@@ -219,13 +501,16 @@
 
 <!-- Flashcard Overlay -->
 <div class="overlay" id="flashcardOverlay" role="dialog" aria-modal="true" aria-label="Flashcards">
-  <div class="overlay-content" style="position:relative">
-    <button class="quiz-close" id="fcClose" type="button">✕</button>
-    <div id="fcStart" class="quiz-start">
-      <h2>📇 Flashcard Review</h2>
-      <p>Spaced repetition powered by SM-2 algorithm</p>
+  <div class="overlay-content" style="width:min(100%, 620px)">
+    <button class="quiz-close" id="fcClose" type="button" aria-label="Close flashcards">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    </button>
+    <div id="fcStart" class="quiz-start" style="text-align:center">
+      <span class="eyebrow">SM-2 Spaced Repetition</span>
+      <h2>Flashcard Review</h2>
+      <p>Active recall scheduled to lock every French word into memory.</p>
       <div id="fcOverview" style="margin:20px 0"></div>
-      <button class="btn btn-primary" id="btnStartReview" style="margin-top:12px;min-height:48px">▶ Start Review</button>
+      <button class="btn btn-primary" id="btnStartReview" type="button" style="min-height:48px;padding:0 28px">Start Review</button>
     </div>
     <div id="fcActive" class="quiz-active" style="display:none">
       <div class="quiz-header">
@@ -235,167 +520,227 @@
       <div class="quiz-progress"><div class="quiz-progress-fill" id="fcProgress" style="width:0%"></div></div>
       <div id="fcCardArea"></div>
       <div class="fc-rating-bar" id="fcRatingBar" style="display:none">
-        <button class="fc-again" data-q="0">Again<small>&lt;1m</small></button>
-        <button class="fc-hard" data-q="2">Hard<small>~5m</small></button>
-        <button class="fc-good" data-q="3">Good<small id="fcGoodInterval"></small></button>
-        <button class="fc-easy" data-q="4">Easy<small id="fcEasyInterval"></small></button>
-        <button class="fc-perfect" data-q="5">Perfect<small id="fcPerfectInterval"></small></button>
+        <button class="fc-again" type="button" data-q="0">Again<small>&lt;1d</small></button>
+        <button class="fc-hard" type="button" data-q="2">Hard<small>~1d</small></button>
+        <button class="fc-good" type="button" data-q="3">Good<small id="fcGoodInterval"></small></button>
+        <button class="fc-easy" type="button" data-q="4">Easy<small id="fcEasyInterval"></small></button>
+        <button class="fc-perfect" type="button" data-q="5">Perfect<small id="fcPerfectInterval"></small></button>
       </div>
       <div class="fc-session-stats" id="fcSessionStats" aria-live="polite"></div>
-      <div class="fc-swipe-hint">Tap card to flip · Swipe up = Good · Swipe down = Again</div>
+      <div class="fc-swipe-hint">Space/Tap to flip &middot; Keys 1–5 to rate &middot; Swipe up/down on mobile</div>
     </div>
     <div id="fcEnd" class="quiz-end" style="display:none"></div>
   </div>
 </div>
 
-<!-- Course Module Overlay (additive) -->
-<div class="overlay course-overlay" id="courseOverlay" style="z-index:200">
+<!-- Course Module Overlay -->
+<div class="course-overlay" id="courseOverlay" role="dialog" aria-modal="true" aria-label="French Course">
   <div class="course-panel">
     <div class="course-header-bar">
-      <h2 id="courseHeaderTitle">French Course</h2>
-      <button class="course-close-btn" id="courseCloseBtn" type="button" data-action="close-course">✕</button>
+      <h2 id="courseHeaderTitle">French Course (A0 to A2)</h2>
+      <button class="course-close-btn" id="courseCloseBtn" type="button" data-action="close-course" aria-label="Close course">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
     <div class="course-level-filter" id="courseLevelFilter">
-      <div class="course-level-pill active" data-level="all">All</div>
-      <div class="course-level-pill" data-level="A0">A0</div>
-      <div class="course-level-pill" data-level="A1">A1</div>
-      <div class="course-level-pill" data-level="A2">A2</div>
+      <button class="course-level-pill active" type="button" data-level="all">All</button>
+      <button class="course-level-pill" type="button" data-level="A0">A0</button>
+      <button class="course-level-pill" type="button" data-level="A1">A1</button>
+      <button class="course-level-pill" type="button" data-level="A2">A2</button>
+      <input class="course-search" id="courseSearchInput" type="search" placeholder="Filter 38 chapters..." autocomplete="off">
     </div>
     <div class="course-body" id="courseBody"></div>
   </div>
 </div>
 
-
-<!-- === DASHBOARD OVERLAY === -->
-<div class="dash-overlay" id="dashOverlay">
-  <div class="dash-header" style="position:relative">
-    <button class="quiz-close" data-action="close-dashboard" type="button" style="position:absolute;top:12px;right:12px;font-size:1.2rem;width:44px;height:44px;min-width:44px;background:var(--gray-100);border:1px solid var(--gray-200);border-radius:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--gray-600)">✕</button>
-    <div class="dash-greeting" id="dashGreeting">Bonjour!</div>
-    <div class="dash-name" id="dashName">French Learner</div>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-      <span class="level-badge" id="dashLevel">Lv 1</span>
-      <span class="streak-badge" id="dashStreakBadge"><span class="streak-flame">🔥</span> <span id="dashStreakNum">0</span> day</span>
+<!-- Dashboard Overlay -->
+<div class="dash-overlay" id="dashOverlay" role="dialog" aria-modal="true" aria-label="Dashboard">
+  <div class="dash-sheet">
+    <div class="dash-header">
+      <div>
+        <div class="dash-greeting" id="dashGreeting">Bonjour!</div>
+        <div class="dash-name" id="dashName">French Learner</div>
+        <div class="dash-badges">
+          <span class="level-badge" id="dashLevel">Lv 1</span>
+          <span class="streak-badge" id="dashStreakBadge">
+            <span class="streak-flame"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22c4.4 0 8-3.4 8-7.7 0-4.2-3.4-6.9-5.4-10.3-.5 2.4-2.1 3.7-3.4 4.5C10.5 6.3 9.7 4 9.5 2 6.4 4.6 4 9 4 14.3 4 18.6 7.6 22 12 22z"/></svg></span>
+            <span id="dashStreakNum">0</span> day
+          </span>
+        </div>
+      </div>
+      <button class="analytics-close" data-action="close-dashboard" type="button" aria-label="Close dashboard">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-  </div>
-  <div class="dash-stats-row">
-    <div class="dash-stat-card"><div class="dash-stat-num" id="dashXP" style="color:var(--blue)">0</div><div class="dash-stat-label">XP</div></div>
-    <div class="dash-stat-card"><div class="dash-stat-num" id="dashWords" style="color:var(--green)">0</div><div class="dash-stat-label">Words</div></div>
-    <div class="dash-stat-card"><div class="dash-stat-num" id="dashMastered" style="color:var(--amber)">0</div><div class="dash-stat-label">Mastered</div></div>
-    <div class="dash-stat-card"><div class="dash-stat-num" id="dashDue" style="color:var(--red)">0</div><div class="dash-stat-label">Due</div></div>
-  </div>
 
-  <div class="dash-section">
-    <div class="dash-section-title">Daily Goal</div>
-    <div class="dash-card" style="text-align:center">
-      <svg class="dash-progress-ring" viewBox="0 0 120 120">
-        <circle cx="60" cy="60" r="52" fill="none" stroke="var(--gray-200)" stroke-width="8"/>
-        <circle id="dashGoalRing" cx="60" cy="60" r="52" fill="none" stroke="var(--blue)" stroke-width="8" stroke-linecap="round" stroke-dasharray="327" stroke-dashoffset="327" transform="rotate(-90 60 60)"/>
-      </svg>
-      <div id="dashGoalText" style="font-size:0.9rem;font-weight:600">0 / 20 words today</div>
-    </div>
-  </div>
+    <div class="sheet-scroll">
+      <div class="dash-body">
+        <div class="dash-stats-row">
+          <div class="dash-stat-card"><div class="dash-stat-num" id="dashXP">0</div><div class="dash-stat-label">XP</div></div>
+          <div class="dash-stat-card"><div class="dash-stat-num" id="dashWords" style="color:var(--color-ok)">0</div><div class="dash-stat-label">Words</div></div>
+          <div class="dash-stat-card"><div class="dash-stat-num" id="dashMastered" style="color:var(--color-brass)">0</div><div class="dash-stat-label">Mastered</div></div>
+          <div class="dash-stat-card"><div class="dash-stat-num" id="dashDue" style="color:var(--color-verdigris)">0</div><div class="dash-stat-label">Due</div></div>
+        </div>
 
-  <div class="dash-section">
-    <div class="dash-section-title">🔥 Streak Calendar</div>
-    <div class="dash-card" id="streakCalendar"></div>
-  </div>
+        <div class="dash-bento-grid">
+          <div class="dash-card" style="text-align:center">
+            <div class="dash-section-title">Daily Goal</div>
+            <svg class="dash-progress-ring" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="var(--well)" stroke-width="9"/>
+              <circle id="dashGoalRing" cx="60" cy="60" r="52" fill="none" stroke="var(--color-flame)" stroke-width="9" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="326.73" transform="rotate(-90 60 60)"/>
+            </svg>
+            <div id="dashGoalText" class="tabular" style="font-size:14px;font-weight:600">0 / 20 XP today</div>
+          </div>
 
-  <div class="dash-section" style="padding-top:0">
-    <div class="dash-section-title">Word of the Day</div>
-    <div class="dash-word-card" id="dashWordOfDay">
-      <button class="dow-play" id="dashWodSpeak" title="Listen">🔊</button>
-      <div class="dash-word-fr" id="dashWodFr">Bonjour</div>
-      <div class="dash-word-ipa" id="dashWodIpa">/bɔ̃.ʒuʁ/</div>
-      <div class="dash-word-en" id="dashWodEn">Hello / Good day</div>
-      <div class="dash-word-ex" id="dashWodEx"></div>
-    </div>
-  </div>
+          <div class="dash-card" style="display:flex;flex-direction:column;gap:14px">
+            <div>
+              <div class="dash-section-title">7-Day Activity Streak</div>
+              <div class="streak-calendar" id="streakCalendar"></div>
+            </div>
+            <div>
+              <div class="dash-section-title">Word of the Day</div>
+              <div class="dash-word-card" id="dashWordOfDay">
+                <button class="dow-play" id="dashWodSpeak" type="button" title="Listen" aria-label="Listen to word of the day">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+                </button>
+                <div class="dash-word-fr" id="dashWodFr">Bonjour</div>
+                <div class="dash-word-ipa" id="dashWodIpa">/bɔ̃.ʒuʁ/</div>
+                <div class="dash-word-en" id="dashWodEn">Hello / Good day</div>
+                <div class="dash-word-ex" id="dashWodEx"></div>
+              </div>
+            </div>
+          </div>
+        </div>
 
-  <div class="dash-section" style="padding-top:0">
-    <div class="dash-section-title">Daily Quests</div>
-    <div class="dash-quests" id="dashQuests"></div>
-  </div>
+        <div>
+          <div class="dash-section-title">Daily Quests</div>
+          <div class="dash-quests" id="dashQuests"></div>
+        </div>
 
-  <div class="dash-section" style="padding-top:0">
-    <button class="dash-cta" id="dashStartBtn">Continue Learning</button>
-    <div style="display:flex;gap:8px;margin-top:12px">
-      <button class="dash-cta" style="flex:1;background:var(--green)" id="dashReviewBtn">Review Due Cards</button>
-      <button class="dash-cta" style="flex:1;background:var(--purple)" id="dashQuizBtn">Quick Quiz</button>
+        <div class="dash-cta-row">
+          <button class="btn btn-primary" id="dashStartBtn" type="button" style="min-height:48px">Continue Learning</button>
+          <button class="btn btn-outline" id="dashReviewBtn" type="button" style="min-height:48px">Review Due Cards</button>
+          <button class="btn btn-outline" id="dashQuizBtn" type="button" style="min-height:48px">Quick Quiz</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
 
-<!-- === ANALYTICS OVERLAY === -->
-<div class="analytics-overlay" id="analyticsOverlay" data-action="close-analytics">
-  <div class="settings-content" data-action="">
+<!-- Analytics Overlay -->
+<div class="analytics-overlay" id="analyticsOverlay" data-action="close-analytics" role="dialog" aria-modal="true" aria-label="Progress Analytics">
+  <div class="settings-content" style="width:min(100%, 760px)">
     <div class="analytics-header">
-      <button class="analytics-close" id="analyticsClose" type="button" style="font-size:1.2rem;width:44px;height:44px;min-width:44px">X</button>
       <div class="analytics-title">Progress Analytics</div>
-  </div>
-  <div class="dash-section">
-    <div class="dash-section-title">Study Activity (Last 90 Days)</div>
-    <div class="heatmap-container" style="padding:0">
-      <div class="heatmap-grid" id="heatmapGrid"></div>
+      <button class="analytics-close" id="analyticsClose" type="button" aria-label="Close analytics">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div style="display:flex;gap:4px;align-items:center;margin-top:8px;font-size:0.7rem;color:var(--gray-400)">
-      Less <div style="width:10px;height:10px;border-radius:2px;background:var(--gray-100)"></div>
-      <div style="width:10px;height:10px;border-radius:2px;background:#dcfce7"></div>
-      <div style="width:10px;height:10px;border-radius:2px;background:#86efac"></div>
-      <div style="width:10px;height:10px;border-radius:2px;background:#22c55e"></div>
-      <div style="width:10px;height:10px;border-radius:2px;background:#15803d"></div> More
+    <div class="sheet-scroll">
+      <div class="analytics-body">
+        <div>
+          <div class="dash-section-title">Study Activity (Last 90 Days)</div>
+          <div class="heatmap-grid" id="heatmapGrid"></div>
+          <div class="heatmap-legend">
+            <span>Less</span>
+            <i style="background:var(--well);box-shadow:inset 0 0 0 1px var(--line)"></i>
+            <i style="background:rgba(208,122,62,0.28)"></i>
+            <i style="background:rgba(208,122,62,0.56)"></i>
+            <i style="background:rgba(255,138,61,0.80)"></i>
+            <i style="background:var(--color-flame-bright)"></i>
+            <span>More</span>
+          </div>
+        </div>
+
+        <div>
+          <div class="dash-section-title">Overall Telemetry</div>
+          <div class="stats-grid">
+            <div class="stat-box"><div class="stat-box-val" id="anTotalStudied">0</div><div class="stat-box-label">Words Studied</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="anMastered">0</div><div class="stat-box-label">Mastered</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="anAvgAccuracy">0%</div><div class="stat-box-label">Avg Accuracy</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="anLongestStreak">0</div><div class="stat-box-label">Best Streak</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="anTotalXP">0</div><div class="stat-box-label">Total XP</div></div>
+            <div class="stat-box"><div class="stat-box-val" id="anTotalReviews">0</div><div class="stat-box-label">Reviews Done</div></div>
+          </div>
+        </div>
+
+        <div>
+          <div class="dash-section-title">CEFR Mastery Progress</div>
+          <div id="anCEFR"></div>
+        </div>
+      </div>
     </div>
-  </div>
-  <div class="dash-section" style="padding-top:0">
-    <div class="dash-section-title">Overall Stats</div>
-    <div class="stats-grid">
-      <div class="stat-box"><div class="stat-box-val" id="anTotalStudied">0</div><div class="stat-box-label">Words Studied</div></div>
-      <div class="stat-box"><div class="stat-box-val" id="anMastered">0</div><div class="stat-box-label">Mastered</div></div>
-      <div class="stat-box"><div class="stat-box-val" id="anAvgAccuracy">0%</div><div class="stat-box-label">Avg Accuracy</div></div>
-      <div class="stat-box"><div class="stat-box-val" id="anLongestStreak">0</div><div class="stat-box-label">Best Streak</div></div>
-      <div class="stat-box"><div class="stat-box-val" id="anTotalXP">0</div><div class="stat-box-label">Total XP</div></div>
-      <div class="stat-box"><div class="stat-box-val" id="anTotalReviews">0</div><div class="stat-box-label">Reviews Done</div></div>
-    </div>
-  </div>
-  <div class="dash-section" style="padding-top:0">
-    <div class="dash-section-title">CEFR Progress</div>
-    <div id="anCEFR"></div>
   </div>
 </div>
 
-<!-- === SETTINGS OVERLAY === -->
-<div class="settings-overlay" id="settingsOverlay" data-action="close-settings">
-  <div class="settings-content" data-action="">
+<!-- Settings Overlay -->
+<div class="settings-overlay" id="settingsOverlay" data-action="close-settings" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="settings-content">
     <div class="analytics-header">
-      <button class="analytics-close" id="settingsClose" type="button" style="font-size:1.2rem;width:44px;height:44px;min-width:44px">X</button>
       <div class="analytics-title">Settings</div>
+      <button class="analytics-close" id="settingsClose" type="button" aria-label="Close settings">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
     </div>
-    <div class="settings-row">
-      <span class="settings-label">Dark Mode</span>
-      <button class="settings-toggle" id="settingDarkMode"></button>
-    </div>
-    <div class="settings-row">
-      <span class="settings-label">Daily Goal</span>
-      <input class="settings-input" id="settingDailyGoal" type="number" min="5" max="100" value="20">
-    </div>
-    <div class="settings-row">
-      <span class="settings-label">New Cards / Day</span>
-      <input class="settings-input" id="settingNewCards" type="number" min="5" max="50" value="20">
-    </div>
-    <div class="settings-row">
-      <span class="settings-label">TTS Rate</span>
-      <select class="settings-select" id="settingTTSRate">
-        <option value="0.7">Slow (0.7x)</option>
-        <option value="0.85" selected>Normal (0.85x)</option>
-        <option value="1.0">Fast (1.0x)</option>
-      </select>
-    </div>
-    <div class="settings-row">
-      <span class="settings-label">Your Name</span>
-      <input class="settings-input" id="settingName" type="text" value="French Learner" style="width:140px">
-    </div>
-    <div class="settings-row">
-      <span class="settings-label">Reset All Progress</span>
-      <button style="background:var(--red);color:white;border:none;padding:6px 12px;border-radius:8px;font-size:0.8rem;cursor:pointer" id="settingReset">Reset</button>
+    <div class="sheet-scroll">
+      <div class="settings-row">
+        <span class="settings-label">Dark Soot Mode</span>
+        <button class="settings-toggle on" id="settingDarkMode" type="button" aria-label="Toggle dark mode"></button>
+      </div>
+      <div class="settings-row settings-row-stack">
+        <span class="settings-label">Metallic Finish</span>
+        <div class="dock-set-options" id="settingsLookOptions">
+          <button class="dock-opt active" type="button" data-look="copper"><span class="dock-swatch" data-look="copper"></span>Copper</button>
+          <button class="dock-opt" type="button" data-look="brass"><span class="dock-swatch" data-look="brass"></span>Brass</button>
+          <button class="dock-opt" type="button" data-look="silver"><span class="dock-swatch" data-look="silver"></span>Silver</button>
+          <button class="dock-opt" type="button" data-look="verdigris"><span class="dock-swatch" data-look="verdigris"></span>Verdigris</button>
+        </div>
+      </div>
+      <div class="settings-row settings-row-stack">
+        <span class="settings-label">Atmosphere Motion</span>
+        <div class="dock-set-options" id="settingsMotionOptions">
+          <button class="dock-opt active" type="button" data-motion="full">Full</button>
+          <button class="dock-opt" type="button" data-motion="reduced">Reduced</button>
+          <button class="dock-opt" type="button" data-motion="paused">Paused</button>
+        </div>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Sound Effects</span>
+        <button class="settings-toggle on" id="settingSoundFx" type="button" aria-label="Toggle sound effects"></button>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="settingDailyGoal">Daily Goal (XP)</label>
+        <input class="settings-input" id="settingDailyGoal" type="number" min="5" max="200" value="20">
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="settingNewCards">New Cards / Session</label>
+        <input class="settings-input" id="settingNewCards" type="number" min="5" max="50" value="20">
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="settingTTSRate">Audio Rate</label>
+        <select class="settings-select" id="settingTTSRate">
+          <option value="0.7">Slow (0.7&times;)</option>
+          <option value="0.85">Relaxed (0.85&times;)</option>
+          <option value="1" selected>Normal (1.0&times;)</option>
+          <option value="1.15">Fast (1.15&times;)</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label class="settings-label" for="settingName">Your Name</label>
+        <input class="settings-input" id="settingName" type="text" value="French Learner" style="width:168px;text-align:left">
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Progress Backup</span>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" id="settingExport" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Export</button>
+          <button class="btn btn-outline" id="settingImport" type="button" style="min-height:36px;padding:0 12px;font-size:13px">Import</button>
+          <input type="file" id="settingImportFile" accept="application/json" hidden>
+        </div>
+      </div>
+      <div class="settings-row">
+        <span class="settings-label">Reset All Progress</span>
+        <button class="btn btn-danger" id="settingReset" type="button" style="min-height:36px;padding:0 14px;font-size:13px">Reset</button>
+      </div>
     </div>
   </div>
 </div>

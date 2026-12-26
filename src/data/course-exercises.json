@@ -1,0 +1,1570 @@
+[
+  {
+    "chapter": 1,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"A a\" mean?",
+        "options": [
+          "NO English equivalent. Round lips as if whistling, say \"ee\" *(tu, vu, musique)*",
+          "three sounds:",
+          "like English \"ee\" *(ici, île, ami)*",
+          "like English \"ah\" *(papa, chat, ami)*"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "three sounds: → e__",
+        "answer": "e e",
+        "hints": [
+          "three sounds:"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "like English \"ee\" *(ici, île, ami)* → i__",
+        "answer": "i i",
+        "hints": [
+          "like English \"ee\" *(ici, île, ami)*"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"O o\" mean?",
+        "options": [
+          "like English \"ah\" *(papa, chat, ami)*",
+          "like English \"oh\" but shorter *(mot, robot, photo)*",
+          "NO English equivalent. Round lips as if whistling, say \"ee\" *(tu, vu, musique)*",
+          "three sounds:"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "fill",
+        "question": "NO English equivalent. Round lips as if whistling, say \"ee\" *(tu, vu, musique)* → u__",
+        "answer": "u u",
+        "hints": [
+          "NO English equivalent. Round lips as if whistling, say \"ee\" *(tu, vu, musique)*"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 2,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Je\" mean?",
+        "options": [
+          "**mange**",
+          "**parle**"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Marie\" mean?",
+        "options": [
+          "**mange**",
+          "**parle**"
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 3,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "always pronounced /lay/; liaison before vowel: *les amis* /lay-zah-mee/ → p____",
+        "answer": "plural *les*",
+        "hints": [
+          "always pronounced /lay/; liaison before vowel: *les amis* /lay-zah-mee/"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"-ment\" mean?",
+        "options": [
+          "*le gouvernement* (government), *le bâtiment* (building)",
+          "*le cheval* (horse), *le journal* (newspaper)",
+          "*le tourisme* (tourism), *le capitalisme* (capitalism)",
+          "*le cou* (neck), *le genou* (knee), *le bijou* (jewel)"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"-in\" mean?",
+        "options": [
+          "*le jardin* (garden), *le matin* (morning), *le vin* (wine)",
+          "*la première* (first-f), *la boulangère* (baker-f)",
+          "*l'actrice* (actress), *la directrice* (director-f)",
+          "always pronounced /lay/; liaison before vowel: *les amis* /lay-zah-mee/"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"-isme\" mean?",
+        "options": [
+          "*le jardin* (garden), *le matin* (morning), *le vin* (wine)",
+          "*le tourisme* (tourism), *le capitalisme* (capitalism)",
+          "*le cou* (neck), *le genou* (knee), *le bijou* (jewel)",
+          "*le soir* (evening), *le devoir* (homework)"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "mc",
+        "question": "What does \"-al\" mean?",
+        "options": [
+          "*la première* (first-f), *la boulangère* (baker-f)",
+          "*le cou* (neck), *le genou* (knee), *le bijou* (jewel)",
+          "*le cheval* (horse), *le journal* (newspaper)",
+          "*le tourisme* (tourism), *le capitalisme* (capitalism)"
+        ],
+        "answer": 2
+      }
+    ]
+  },
+  {
+    "chapter": 4,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"je** (j') | **suis\" mean?",
+        "options": [
+          "/swee/",
+          "**est**",
+          "**es**",
+          "to be in a hurry"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"tu\" mean?",
+        "options": [
+          "to be late",
+          "/swee/",
+          "**est**",
+          "**es**"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"il\" mean?",
+        "options": [
+          "**est**",
+          "**est**",
+          "to be late",
+          "/swee/"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "**est** → e__",
+        "answer": "elle",
+        "hints": [
+          "**est**"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "**est** → o__",
+        "answer": "on",
+        "hints": [
+          "**est**"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 5,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "**ai** → j__",
+        "answer": "j'",
+        "hints": [
+          "**ai**"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "**as** → t__",
+        "answer": "tu",
+        "hints": [
+          "**as**"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "**a** → i__",
+        "answer": "il",
+        "hints": [
+          "**a**"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"elle\" mean?",
+        "options": [
+          "**a**",
+          "**ont**",
+          "**a**",
+          "**a**"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"on\" mean?",
+        "options": [
+          "**a**",
+          "**a**",
+          "**avez**",
+          "**a**"
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 6,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "t-** for pronunciation: → w______________",
+        "answer": "with third person and vowel:** insert",
+        "hints": [
+          "t-** for pronunciation:"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "Who/Whom → q__",
+        "answer": "qui",
+        "hints": [
+          "Who/Whom"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Que / Qu'est-ce que\" mean?",
+        "options": [
+          "Who/Whom",
+          "What",
+          "t-** for pronunciation:",
+          "When"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "fill",
+        "question": "Where → o__",
+        "answer": "où",
+        "hints": [
+          "Where"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Quand\" mean?",
+        "options": [
+          "Why",
+          "When",
+          "t-** for pronunciation:",
+          "Who/Whom"
+        ],
+        "answer": 1
+      }
+    ]
+  },
+  {
+    "chapter": 7,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Basic rule:** Add\" mean?",
+        "options": [
+          "**grise**",
+          "**noire**",
+          "**petite**",
+          "e** for feminine, **-s** for plural."
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "**grande** → g__",
+        "answer": "grand",
+        "hints": [
+          "**grande**"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "**petite** → p__",
+        "answer": "petit",
+        "hints": [
+          "**petite**"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"vert\" mean?",
+        "options": [
+          "**verte**",
+          "**noire**",
+          "**bleue**",
+          "**-ienne**"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "**noire** → n__",
+        "answer": "noir",
+        "hints": [
+          "**noire**"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 8,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "It's 1:00. → i______",
+        "answer": "il est une heure.",
+        "hints": [
+          "It's 1:00."
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Il est deux heures.\" mean?",
+        "options": [
+          "It's 3:00.",
+          "It's midnight.",
+          "It's noon.",
+          "It's 2:00."
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "It's 3:00. → i________",
+        "answer": "il est trois heures.",
+        "hints": [
+          "It's 3:00."
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "It's noon. → i____",
+        "answer": "il est midi.",
+        "hints": [
+          "It's noon."
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "It's midnight. → i_____",
+        "answer": "il est minuit.",
+        "hints": [
+          "It's midnight."
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 9,
+    "cefr": "A0",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Bonjour\" mean?",
+        "options": [
+          "Evening (after ~6 PM)",
+          "Very informal — close friends/kids",
+          "See you soon",
+          "Morning / afternoon (until evening)"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "Evening (after ~6 PM) → b__",
+        "answer": "bonsoir",
+        "hints": [
+          "Evening (after ~6 PM)"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "Informal — friends, family → s__",
+        "answer": "salut",
+        "hints": [
+          "Informal — friends, family"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Coucou\" mean?",
+        "options": [
+          "Evening, when leaving",
+          "During the day, when leaving",
+          "Before sleeping",
+          "Very informal — close friends/kids"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "During the day, when leaving → b_____",
+        "answer": "bonne journée",
+        "hints": [
+          "During the day, when leaving"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 10,
+    "cefr": "A1",
+    "exercises": []
+  },
+  {
+    "chapter": 11,
+    "cefr": "A1",
+    "exercises": []
+  },
+  {
+    "chapter": 12,
+    "cefr": "A1",
+    "exercises": []
+  },
+  {
+    "chapter": 13,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"à + le = au\" mean?",
+        "options": [
+          "to the (masc.)",
+          "to the (plural)",
+          "to the (vowel/h)",
+          "to the (fem.)"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"à + la = à la\" mean?",
+        "options": [
+          "to the (masc.)",
+          "to the (fem.)",
+          "to the (plural)",
+          "to the (vowel/h)"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "mc",
+        "question": "What does \"à + l' = à l'\" mean?",
+        "options": [
+          "to the (masc.)",
+          "to the (fem.)",
+          "to the (plural)",
+          "to the (vowel/h)"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "to the (plural) → à_____",
+        "answer": "à + les = aux",
+        "hints": [
+          "to the (plural)"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 14,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "in, inside → d__",
+        "answer": "dans",
+        "hints": [
+          "in, inside"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"sur\" mean?",
+        "options": [
+          "on, on top of",
+          "under",
+          "between",
+          "in front of"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "under → s__",
+        "answer": "sous",
+        "hints": [
+          "under"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"devant\" mean?",
+        "options": [
+          "in front of",
+          "under",
+          "on, on top of",
+          "behind"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "behind → d___",
+        "answer": "derrière",
+        "hints": [
+          "behind"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 15,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"faire la queue\" mean?",
+        "options": [
+          "to stand in line",
+          "to do the dishes",
+          "to party",
+          "to do the grocery shopping"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"faire la cuisine\" mean?",
+        "options": [
+          "to take a trip",
+          "to cook",
+          "to let know",
+          "to take a walk"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "mc",
+        "question": "What does \"faire une promenade\" mean?",
+        "options": [
+          "to take a walk",
+          "to do the housework",
+          "to hurt",
+          "to take a trip"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "to do the grocery shopping → f______",
+        "answer": "faire les courses",
+        "hints": [
+          "to do the grocery shopping"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"faire le ménage\" mean?",
+        "options": [
+          "to make the bed",
+          "to cook",
+          "to party",
+          "to do the housework"
+        ],
+        "answer": 3
+      }
+    ]
+  },
+  {
+    "chapter": 16,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Je voudrais\" mean?",
+        "options": [
+          "Do you want (to)?",
+          "Would you like to?",
+          "I would like"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Voulez-vous ?\" mean?",
+        "options": [
+          "Do you want (to)?",
+          "I would like",
+          "Would you like to?"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Voudriez-vous ?\" mean?",
+        "options": [
+          "I would like",
+          "Do you want (to)?",
+          "Would you like to?"
+        ],
+        "answer": 2
+      }
+    ]
+  },
+  {
+    "chapter": 17,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"beaucoup de\" mean?",
+        "options": [
+          "a lot of",
+          "a can / box of",
+          "a liter of",
+          "a bottle of"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"un peu de\" mean?",
+        "options": [
+          "a little",
+          "a kilo of",
+          "a piece of",
+          "a glass of"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "enough → a___",
+        "answer": "assez de",
+        "hints": [
+          "enough"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "too much → t__",
+        "answer": "trop de",
+        "hints": [
+          "too much"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"un verre de\" mean?",
+        "options": [
+          "a glass of",
+          "enough",
+          "a piece of",
+          "a kilo of"
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 18,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"se lever\" mean?",
+        "options": [
+          "to shave",
+          "to shower",
+          "to get up",
+          "to put on makeup"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "fill",
+        "question": "to go to bed → s____",
+        "answer": "se coucher",
+        "hints": [
+          "to go to bed"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"se réveiller\" mean?",
+        "options": [
+          "to shave",
+          "to fall asleep",
+          "to shower",
+          "to wake up"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"se laver\" mean?",
+        "options": [
+          "to wash",
+          "to have fun",
+          "to put on makeup",
+          "to shower"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"s'habiller\" mean?",
+        "options": [
+          "to wake up",
+          "to get dressed",
+          "to wash",
+          "to shower"
+        ],
+        "answer": 1
+      }
+    ]
+  },
+  {
+    "chapter": 19,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "this book (here) → c______",
+        "answer": "ce** livre-**ci",
+        "hints": [
+          "this book (here)"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "that book (there) → c______",
+        "answer": "ce** livre-**là",
+        "hints": [
+          "that book (there)"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "this man (here) → c______",
+        "answer": "cet** homme-**ci",
+        "hints": [
+          "this man (here)"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "that man (there) → c______",
+        "answer": "cet** homme-**là",
+        "hints": [
+          "that man (there)"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"cette** femme-**ci\" mean?",
+        "options": [
+          "this man (here)",
+          "this woman (here)",
+          "that man (there)",
+          "that woman (there)"
+        ],
+        "answer": 1
+      }
+    ]
+  },
+  {
+    "chapter": 20,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "to learn → a___",
+        "answer": "apprendre",
+        "hints": [
+          "to learn"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"comprendre\" mean?",
+        "options": [
+          "to understand",
+          "to recognize",
+          "to be born",
+          "to promise"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "to surprise → s____",
+        "answer": "surprendre",
+        "hints": [
+          "to surprise"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "to permit → p___",
+        "answer": "permettre",
+        "hints": [
+          "to permit"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"promettre\" mean?",
+        "options": [
+          "to promise",
+          "to seem",
+          "to understand",
+          "to surprise"
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 21,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "to come back → r__",
+        "answer": "revenir",
+        "hints": [
+          "to come back"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"devenir\" mean?",
+        "options": [
+          "to become",
+          "to come back",
+          "to retain",
+          "to maintain"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"appartenir\" mean?",
+        "options": [
+          "to belong",
+          "to maintain",
+          "to support",
+          "to lie"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"contenir\" mean?",
+        "options": [
+          "to belong",
+          "to serve",
+          "to obtain",
+          "to contain"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"maintenir\" mean?",
+        "options": [
+          "to contain",
+          "to maintain",
+          "to serve",
+          "to become"
+        ],
+        "answer": 1
+      }
+    ]
+  },
+  {
+    "chapter": 22,
+    "cefr": "A1",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "Je **ne** mange **pas**. → n_______",
+        "answer": "ne** + verb + **pas",
+        "hints": [
+          "Je **ne** mange **pas**."
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "Je **n'** aime **pas**. → n_______",
+        "answer": "n'** + verb + **pas",
+        "hints": [
+          "Je **n'** aime **pas**."
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"ne** + verb + **rien\" mean?",
+        "options": [
+          "Je **n'** aime **pas**.",
+          "Je **ne** fume **plus**.",
+          "Je **ne** dis **rien**.",
+          "Je **ne** vois **personne**."
+        ],
+        "answer": 2
+      },
+      {
+        "type": "mc",
+        "question": "What does \"n'** + verb + **rien\" mean?",
+        "options": [
+          "Je **ne** mange **pas**.",
+          "Je **ne** dis **rien**.",
+          "Il **n'** a **rien** mangé.",
+          "Je **ne** vois **personne**."
+        ],
+        "answer": 2
+      },
+      {
+        "type": "fill",
+        "question": "Je **ne** vois **personne**. → n_________",
+        "answer": "ne** + verb + **personne",
+        "hints": [
+          "Je **ne** vois **personne**."
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 23,
+    "cefr": "A2",
+    "exercises": []
+  },
+  {
+    "chapter": 24,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Sortir\" mean?",
+        "options": [
+          "Je suis passé par Lyon. (I passed through Lyon.)",
+          "Je suis descendu. (I went down.)",
+          "Je suis sorti. (I went out.)",
+          "Je suis retourné à Paris. (I returned to Paris.)"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Rentrer\" mean?",
+        "options": [
+          "Je suis monté. (I went up.)",
+          "Je suis rentré. (I returned home.)",
+          "Je suis descendu. (I went down.)",
+          "Je suis sorti. (I went out.)"
+        ],
+        "answer": 1
+      },
+      {
+        "type": "fill",
+        "question": "Je suis monté. (I went up.) → m__",
+        "answer": "monter",
+        "hints": [
+          "Je suis monté. (I went up.)"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Descendre\" mean?",
+        "options": [
+          "Je suis descendu. (I went down.)",
+          "Je suis passé par Lyon. (I passed through Lyon.)",
+          "Je suis sorti. (I went out.)",
+          "Je suis retourné à Paris. (I returned to Paris.)"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "Je suis passé par Lyon. (I passed through Lyon.) → p__",
+        "answer": "passer",
+        "hints": [
+          "Je suis passé par Lyon. (I passed through Lyon.)"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 25,
+    "cefr": "A2",
+    "exercises": []
+  },
+  {
+    "chapter": 26,
+    "cefr": "A2",
+    "exercises": []
+  },
+  {
+    "chapter": 27,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Imparfait\" mean?",
+        "options": [
+          "J'**ai dû** partir.",
+          "Je **devais** partir."
+        ],
+        "answer": 1
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Passé Composé\" mean?",
+        "options": [
+          "J'**ai dû** partir.",
+          "Je **devais** partir."
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 28,
+    "cefr": "A2",
+    "exercises": []
+  },
+  {
+    "chapter": 29,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"il y a\" mean?",
+        "options": [
+          "let's go (informal)",
+          "go ahead",
+          "there was/were (IMP)",
+          "there is/there are"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "there was/were (IMP) → i____",
+        "answer": "il y avait",
+        "hints": [
+          "there was/were (IMP)"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"il y a eu\" mean?",
+        "options": [
+          "go ahead",
+          "I'm there / I get it",
+          "there was/were (PC)",
+          "to go away"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "mc",
+        "question": "What does \"allons-y\" mean?",
+        "options": [
+          "let's go",
+          "I'm going (there)",
+          "go ahead",
+          "I've had enough"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "go ahead → v__",
+        "answer": "vas-y",
+        "hints": [
+          "go ahead"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 30,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"me / te / se / nous / vous\" mean?",
+        "options": [
+          "> **le / la / les** -> **lui / leur** -> **y** -> **en** -> auxiliary verb"
+        ],
+        "answer": 0
+      }
+    ]
+  },
+  {
+    "chapter": 31,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"bons** (m.pl.) | **meilleurs\" mean?",
+        "options": [
+          "**les meilleurs**",
+          "the best in the world",
+          "the most expensive in the store",
+          "the most beautiful in the class"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"le meilleur du monde\" mean?",
+        "options": [
+          "the best in the world",
+          "the least interesting of all",
+          "the most beautiful in the class",
+          "the most expensive in the store"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "the most beautiful in the class → l__________",
+        "answer": "la plus belle de la classe",
+        "hints": [
+          "the most beautiful in the class"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "the most expensive in the store → l__________",
+        "answer": "les plus chers du magasin",
+        "hints": [
+          "the most expensive in the store"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "the least interesting of all → l___________",
+        "answer": "le moins interessant de tous",
+        "hints": [
+          "the least interesting of all"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 32,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "e** use feminine form: **profondement** (deeply), **precisement** (precisely). → e_______________",
+        "answer": "exception:** some adjectives ending in",
+        "hints": [
+          "e** use feminine form: **profondement** (deeply), **precisement** (precisely)."
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Exception:** **lent\" mean?",
+        "options": [
+          "> **lentement** (not a true -ent adj).",
+          "badly",
+          "quickly",
+          "always, still"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "well → b__",
+        "answer": "bien",
+        "hints": [
+          "well"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"mal\" mean?",
+        "options": [
+          "badly",
+          "well",
+          "here",
+          "quickly"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "better (comparative of bien) → m__",
+        "answer": "mieux",
+        "hints": [
+          "better (comparative of bien)"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 33,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "since / for (ongoing) → d__",
+        "answer": "depuis",
+        "hints": [
+          "since / for (ongoing)"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"pendant\" mean?",
+        "options": [
+          "for (planned duration)",
+          "ago",
+          "since / for (ongoing)",
+          "for / during (completed)"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"pour\" mean?",
+        "options": [
+          "for / during (completed)",
+          "ago",
+          "in (from now)",
+          "for (planned duration)"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"dans\" mean?",
+        "options": [
+          "since / for (ongoing)",
+          "for (planned duration)",
+          "in (from now)",
+          "for / during (completed)"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "fill",
+        "question": "in (time to accomplish) → e__",
+        "answer": "en",
+        "hints": [
+          "in (time to accomplish)"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 34,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"ne...pas\" mean?",
+        "options": [
+          "not",
+          "no one (subject)",
+          "no longer",
+          "no one"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"ne...plus\" mean?",
+        "options": [
+          "never",
+          "nothing",
+          "no one (subject)",
+          "no longer"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"ne...jamais\" mean?",
+        "options": [
+          "never",
+          "not",
+          "no longer",
+          "nothing"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "fill",
+        "question": "nothing → n___",
+        "answer": "ne...rien",
+        "hints": [
+          "nothing"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"ne...personne\" mean?",
+        "options": [
+          "never",
+          "neither...nor",
+          "nothing",
+          "no one"
+        ],
+        "answer": 3
+      }
+    ]
+  },
+  {
+    "chapter": 35,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "m. singular → t__",
+        "answer": "tout",
+        "hints": [
+          "m. singular"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"toute\" mean?",
+        "options": [
+          "suddenly",
+          "immediately",
+          "all the time",
+          "f. singular"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "fill",
+        "question": "m. plural → t__",
+        "answer": "tous",
+        "hints": [
+          "m. plural"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "f. plural → t__",
+        "answer": "toutes",
+        "hints": [
+          "f. plural"
+        ]
+      },
+      {
+        "type": "fill",
+        "question": "suddenly → t____",
+        "answer": "tout a coup",
+        "hints": [
+          "suddenly"
+        ]
+      }
+    ]
+  },
+  {
+    "chapter": 36,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Endings:\" mean?",
+        "options": [
+          "**tiendr-**",
+          "**aur-**",
+          "**ir-**",
+          "ai, -as, -a, -ons, -ez, -ont"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"etre\" mean?",
+        "options": [
+          "**viendr-**",
+          "**voudr-**",
+          "**saur-**",
+          "**ser-**"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"avoir\" mean?",
+        "options": [
+          "**fer-**",
+          "**tiendr-**",
+          "**ir-**",
+          "**aur-**"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"aller\" mean?",
+        "options": [
+          "ai, -as, -a, -ons, -ez, -ont",
+          "**saur-**",
+          "**fer-**",
+          "**ir-**"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"faire\" mean?",
+        "options": [
+          "**pourr-**",
+          "ai, -as, -a, -ons, -ez, -ont",
+          "**viendr-**",
+          "**fer-**"
+        ],
+        "answer": 3
+      }
+    ]
+  },
+  {
+    "chapter": 37,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "fill",
+        "question": "ais, -ais, -ait, -ions, -iez, -aient → e___",
+        "answer": "endings:",
+        "hints": [
+          "ais, -ais, -ait, -ions, -iez, -aient"
+        ]
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Si + present\" mean?",
+        "options": [
+          "**conditionnel present**",
+          "ais, -ais, -ait, -ions, -iez, -aient",
+          "**futur simple**"
+        ],
+        "answer": 2
+      },
+      {
+        "type": "mc",
+        "question": "What does \"Si + imparfait\" mean?",
+        "options": [
+          "**futur simple**",
+          "**conditionnel present**",
+          "ais, -ais, -ait, -ions, -iez, -aient"
+        ],
+        "answer": 1
+      }
+    ]
+  },
+  {
+    "chapter": 38,
+    "cefr": "A2",
+    "exercises": [
+      {
+        "type": "mc",
+        "question": "What does \"Endings:\" mean?",
+        "options": [
+          "ecriv**ent**",
+          "prenn**ent**",
+          "dis**ent**",
+          "e, -es, -e, -ions, -iez, -ent"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"parler\" mean?",
+        "options": [
+          "lis**ent**",
+          "boiv**ent**",
+          "part**ent**",
+          "parl**ent**"
+        ],
+        "answer": 3
+      },
+      {
+        "type": "mc",
+        "question": "What does \"finir\" mean?",
+        "options": [
+          "finiss**ent**",
+          "sort**ent**",
+          "lis**ent**",
+          "boiv**ent**"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"vendre\" mean?",
+        "options": [
+          "vend**ent**",
+          "ecriv**ent**",
+          "lis**ent**",
+          "e, -es, -e, -ions, -iez, -ent"
+        ],
+        "answer": 0
+      },
+      {
+        "type": "mc",
+        "question": "What does \"prendre\" mean?",
+        "options": [
+          "prenn**ent**",
+          "vend**ent**",
+          "finiss**ent**",
+          "part**ent**"
+        ],
+        "answer": 0
+      }
+    ]
+  }
+]
